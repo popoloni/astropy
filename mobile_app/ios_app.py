@@ -25,6 +25,7 @@ from analysis import night_plan
 from astronomy.calibration import fit_profile, direction
 
 HERE = Path(__file__).resolve().parent
+SCRIPTS = ('planner.js', 'wiki.js', 'sky.js', 'photo.js', 'balcony.js', 'charts.js', 'field.js')
 # The CLI can keep its own defaults (including an EQ-capable telescope).
 # Also support an old config.json that predates the two iOS settings.
 _mobile = settings.CONFIG.get('ios', {})
@@ -245,14 +246,15 @@ class _Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path)
         base = self.server.base
         try:
+            for script in SCRIPTS:
+                if path.path == base + script:
+                    return self._send((HERE / script).read_bytes(), mime='application/javascript')
             if path.path == base:
                 html = (HERE / 'planner.html').read_bytes()
                 if red_enabled():
                     html = html.replace(b'<html lang="en">', b'<html lang="en" data-red>', 1)
                     html = html.replace(b'content="#081322"', b'content="#000000"', 1)
                 self._send(html)
-            elif path.path in {base+n for n in ('planner.js','wiki.js','sky.js','photo.js','balcony.js','charts.js','field.js')}:
-                self._send((HERE / path.path.split('/')[-1]).read_bytes(), mime='application/javascript')
             elif path.path == base + 'simbad':
                 self._send((HERE.parent/'catalogs'/'simbad-objects.json').read_bytes(), mime='application/json')
             elif path.path == base + 'constellations':

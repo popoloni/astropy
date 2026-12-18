@@ -119,9 +119,11 @@ class TestPlanner(unittest.TestCase):
                     with client.open(server.url + path, timeout=10) as r:
                         return r.read()
                 self.assertIn(b'AstroScope', get(''))
+                self.assertEqual(get('sky.js?v=1'), (ios_app.HERE / 'sky.js').read_bytes())
                 self.assertIn('dwarf_mini', json.loads(get('options'))['scopes'])
                 for path, code in [('plan?scope=bad', 400), ('plan?date=invalid', 400),
-                                   ('plan?threshold=nan', 400), ('../config.json', 404)]:
+                                   ('plan?threshold=nan', 400), ('../config.json', 404),
+                                   ('nested/sky.js', 404), ('%2e%2e%2fsky.js', 404)]:
                     with self.assertRaises(HTTPError) as err:
                         get(path)
                     self.assertEqual(err.exception.code, code)
