@@ -1369,8 +1369,6 @@ def print_combined_report(objects, start_time, end_time, bortle_index):
     # Print location information first
     print("\nLocation Parameters:")
     print(f"Location: {DEFAULT_LOCATION['name']}")
-    print(f"Latitude: {LATITUDE:.6f}°")
-    print(f"Longitude: {LONGITUDE:.6f}°")
     print(f"Timezone: {TIMEZONE}")
     print(f"Bortle Index: {bortle_index}")
     print(f"Visibility Constraints:")

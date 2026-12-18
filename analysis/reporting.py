@@ -7,7 +7,7 @@ from astronomy import (
     find_visibility_window, calculate_visibility_duration, utc_to_local,
     calculate_required_panels, calculate_moon_phase, calculate_moon_position
 )
-from config.settings import BORTLE_INDEX, SINGLE_EXPOSURE, LATITUDE, LONGITUDE
+from config.settings import BORTLE_INDEX, SINGLE_EXPOSURE
 import math
 
 # Additional imports needed for ReportGenerator
@@ -237,7 +237,7 @@ class ReportGenerator:
         
         content = (
             f"Date: {self.date.date()}\n"
-            f"Location: {self.location['name']} ({LATITUDE:.2f}°N, {LONGITUDE:.2f}°E)\n\n"
+            f"Location: {self.location['name']}\n\n"
             f"Observable Objects: {len(visible_objects)} total ({len(moon_affected_objects)} affected by moon)\n"
             f"{observation_window_label}: {format_time(start_time)} - {format_time(end_time)}\n"
             f"Moon Phase: {moon_icon} {phase_name} ({moon_phase:.1%})\n"

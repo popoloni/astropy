@@ -2065,7 +2065,7 @@ class ReportGenerator:
         
         content = (
             f"Date: {self.date.date()}\n"
-            f"Location: {self.location['name']} ({LATITUDE:.2f}°N, {LONGITUDE:.2f}°E)\n\n"
+            f"Location: {self.location['name']}\n\n"
             f"Observable Objects: {len(visible_objects)} total ({len(moon_affected_objects)} affected by moon)\n"
             f"{observation_window_label}: {format_time(start_time)} - {format_time(end_time)}\n"
             f"Moon Phase: {moon_icon} {phase_name} ({moon_phase:.1%})\n"
@@ -3914,7 +3914,6 @@ def main():
         
         print(f"Planning observations for: {observation_date}")
         print(f"Location: {DEFAULT_LOCATION['name']}")
-        print(f"Coordinates: {DEFAULT_LOCATION['latitude']:.3f}°, {DEFAULT_LOCATION['longitude']:.3f}°")
         
         print(f"\nObservation window:")
         print(f"Sunset: {format_time(sunset)}")
