@@ -5,7 +5,7 @@ Provides legacy functions for backward compatibility.
 
 from .messier import get_messier_catalog
 from .dso import get_additional_dso
-from .object_utils import are_same_object
+from .object_utils import catalog_identifiers
 
 
 def get_combined_catalog():
@@ -16,21 +16,37 @@ def get_combined_catalog():
 
 
 def merge_catalogs(csv_objects, builtin_objects):
-    """Merge CSV and built-in catalogs, preferring CSV entries for duplicates"""
+    """Keep the first entry for each identifier, including slash-separated aliases."""
     merged = []
-    used_builtin = set()
-    
-    # First add all CSV objects
-    merged.extend(csv_objects)
-    
-    # Add non-duplicate built-in objects
-    for builtin_obj in builtin_objects:
-        is_duplicate = False
-        for csv_obj in csv_objects:
-            if are_same_object(builtin_obj.name, csv_obj.name):
-                is_duplicate = True
-                break
-        if not is_duplicate:
-            merged.append(builtin_obj)
-    
-    return merged 
+    seen = set()
+    for catalog in (csv_objects, builtin_objects):
+        for obj in catalog:
+            # Free text and shared common names aren't unique catalog identifiers.
+            keys = catalog_identifiers(obj.name) or {obj.name.casefold()}
+            if seen.isdisjoint(keys):
+                merged.append(obj)
+            seen.update(keys)
+    return merged
+
+
+def favorite_identifiers():
+    """When merging, built-in favorites are exempt from the source area cutoff.
+
+    Keep the corresponding source record before filtering so a small target's
+    coordinates cannot be replaced by a rounded or stale built-in fallback.
+    """
+    from config.settings import MERGING_CATALOGS
+
+    if not MERGING_CATALOGS:
+        return set()
+    return {key for item in get_combined_catalog() for key in catalog_identifiers(item.name)}
+
+
+def with_builtin_catalog(objects, source_available=True):
+    """Supplement filtered catalog data with built-ins, or fall back if unavailable."""
+    from config.settings import MERGING_CATALOGS
+
+    if not source_available:
+        return get_combined_catalog()
+    builtins = get_combined_catalog() if MERGING_CATALOGS else []
+    return merge_catalogs(objects, builtins)

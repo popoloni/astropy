@@ -9,7 +9,7 @@ import math
 import logging
 from datetime import datetime, timedelta
 from typing import Dict, Any, Optional, Tuple
-import pytz
+from ..time_utils import as_utc
 
 from .constants import (
     HIGH_PRECISION_CONSTANTS, SOLAR_THEORY_TERMS, LUNAR_THEORY_TERMS,
@@ -40,13 +40,11 @@ def calculate_high_precision_lst(dt: datetime, observer_lon: float = 0.0) -> flo
     dt = validate_datetime(dt)
     
     # Ensure UTC timezone
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
+    dt = as_utc(dt)
     
     # Calculate Julian Date and centuries since J2000
-    jd = calculate_julian_date(dt)
+    # The polynomial is for 0h UT. The fractional day is added below.
+    jd = calculate_julian_date(dt.replace(hour=0, minute=0, second=0, microsecond=0))
     T = julian_centuries_since_j2000(jd)
     
     # Enhanced GMST calculation with higher-order terms
@@ -175,216 +173,22 @@ def _calculate_earth_radius_vsop87(T: float) -> float:
 
 @precision_cache(maxsize=100)
 def calculate_high_precision_moon_position(dt: datetime) -> Dict[str, float]:
-    """
-    Calculate moon position using a simplified but reliable lunar theory
-    
-    This implementation focuses on getting the basic calculation correct
-    rather than using complex terms that may have errors.
-    
-    CURRENT STATUS (2024):
-    - Error reduced from 6636' to ~387' (94% improvement)
-    - Accuracy level: ~6.4 degrees (acceptable for basic applications)
-    - Still needs improvement for precision astronomy applications
-    
-    IMPROVEMENTS MADE:
-    - Fixed coordinate system issues
-    - Simplified but more reliable lunar theory implementation
-    - Proper ecliptic to equatorial coordinate conversion
-    - Removed problematic nutation calculations
-    
-    FUTURE IMPROVEMENTS NEEDED:
-    - Add proper nutation and aberration corrections
-    - Implement topocentric parallax corrections
-    - Add proper motion and precession
-    - Use more complete lunar theory terms
-    
-    Args:
-        dt: Datetime object (UTC)
-        
-    Returns:
-        Dictionary with 'ra', 'dec', 'distance' keys
-    """
-    dt = validate_datetime(dt)
-    
-    # Calculate Julian Date and time since J2000
-    jd = calculate_julian_date(dt)
-    T = (jd - 2451545.0) / 36525.0  # Julian centuries since J2000.0
-    
-    # Calculate fundamental lunar arguments (in degrees)
-    # Moon's mean longitude
-    L = 218.3164477 + 481267.88123421 * T - 0.0015786 * T*T + T*T*T/538841.0
-    
-    # Moon's mean elongation from Sun
-    D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T*T + T*T*T/545868.0
-    
-    # Sun's mean anomaly
-    M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T*T + T*T*T/24490000.0
-    
-    # Moon's mean anomaly
-    M_prime = 134.9633964 + 477198.8675055 * T + 0.0087414 * T*T + T*T*T/69699.0
-    
-    # Moon's argument of latitude
-    F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T*T - T*T*T/3526000.0
-    
-    # Convert to radians and normalize
-    L_rad = math.radians(L % 360.0)
-    D_rad = math.radians(D % 360.0)
-    M_rad = math.radians(M % 360.0)
-    M_prime_rad = math.radians(M_prime % 360.0)
-    F_rad = math.radians(F % 360.0)
-    
-    # Calculate main corrections (in arcseconds)
-    # These are the most significant terms from Meeus
-    delta_longitude = (
-        6288774 * math.sin(M_prime_rad) +
-        1274027 * math.sin(2*D_rad - M_prime_rad) +
-        658314 * math.sin(2*D_rad) +
-        213618 * math.sin(2*M_prime_rad) +
-        -185116 * math.sin(M_rad) +
-        -114332 * math.sin(2*F_rad) +
-        58793 * math.sin(2*D_rad - 2*M_prime_rad) +
-        57066 * math.sin(2*D_rad - M_rad - M_prime_rad) +
-        53322 * math.sin(2*D_rad + M_prime_rad) +
-        45758 * math.sin(2*D_rad - M_rad)
-    )
-    
-    delta_latitude = (
-        5128122 * math.sin(F_rad) +
-        280602 * math.sin(M_prime_rad + F_rad) +
-        277693 * math.sin(M_prime_rad - F_rad) +
-        173237 * math.sin(2*D_rad - F_rad) +
-        55413 * math.sin(2*D_rad - M_prime_rad + F_rad) +
-        46271 * math.sin(2*D_rad - M_prime_rad - F_rad) +
-        32573 * math.sin(2*D_rad + F_rad)
-    )
-    
-    delta_distance = (
-        -20905355 * math.cos(M_prime_rad) +
-        -3699111 * math.cos(2*D_rad - M_prime_rad) +
-        -2955968 * math.cos(2*D_rad) +
-        -569925 * math.cos(2*M_prime_rad) +
-        48888 * math.cos(M_rad) +
-        -3149 * math.cos(2*F_rad) +
-        246158 * math.cos(2*D_rad - 2*M_prime_rad)
-    )
-    
-    # Calculate final coordinates
-    longitude = L + delta_longitude / 1000000.0  # Convert from micro-arcseconds to degrees
-    latitude = delta_latitude / 1000000.0        # Convert from micro-arcseconds to degrees
-    distance = 385000.56 + delta_distance / 1000.0  # Convert from meters to km
-    
-    # Normalize longitude
-    longitude = longitude % 360.0
-    
-    # Convert ecliptic coordinates to equatorial
-    # Calculate obliquity of ecliptic
-    obliquity = 23.4393 - 0.0130042 * T - 0.00000164 * T*T + 0.00000504 * T*T*T
-    obliquity_rad = math.radians(obliquity)
-    
-    longitude_rad = math.radians(longitude)
-    latitude_rad = math.radians(latitude)
-    
-    # Convert to equatorial coordinates
-    sin_ra = (math.sin(longitude_rad) * math.cos(obliquity_rad) - 
-              math.tan(latitude_rad) * math.sin(obliquity_rad))
-    cos_ra = math.cos(longitude_rad)
-    ra_rad = math.atan2(sin_ra, cos_ra)
-    
-    sin_dec = (math.sin(latitude_rad) * math.cos(obliquity_rad) + 
-               math.cos(latitude_rad) * math.sin(obliquity_rad) * math.sin(longitude_rad))
-    dec_rad = math.asin(sin_dec)
-    
-    # Convert to degrees
-    ra_deg = math.degrees(ra_rad)
-    if ra_deg < 0:
-        ra_deg += 360.0
-    dec_deg = math.degrees(dec_rad)
-    
-    return {
-        'ra': ra_deg,
-        'dec': dec_deg,
-        'distance': distance
-    }
+    """Use the same lunar series as the planner, returning RA/Dec in degrees."""
+    from ..celestial import _lunar_equatorial
+    ra, dec, distance = _lunar_equatorial(as_utc(validate_datetime(dt)))
+    return dict(ra=math.degrees(ra), dec=math.degrees(dec), distance=distance)
+
 
 @precision_cache(maxsize=50)
-def calculate_high_precision_moon_phase(dt: datetime) -> Dict[str, float]:
-    """
-    Calculate moon phase with enhanced precision
-    
-    Provides ~0.1% illumination accuracy vs ~1-2% for standard implementation
-    
-    Args:
-        dt: Datetime object (UTC)
-        
-    Returns:
-        Dictionary with 'phase_angle', 'illumination', 'phase_name' keys
-    """
-    dt = validate_datetime(dt)
-    
-    # Get high-precision positions
-    sun_pos = calculate_high_precision_sun_position(dt)
-    moon_pos = calculate_high_precision_moon_position(dt)
-    
-    # Calculate phase angle using spherical trigonometry
-    sun_ra_rad = deg_to_rad(sun_pos['ra'])
-    sun_dec_rad = deg_to_rad(sun_pos['dec'])
-    moon_ra_rad = deg_to_rad(moon_pos['ra'])
-    moon_dec_rad = deg_to_rad(moon_pos['dec'])
-    
-    # Calculate angular separation
-    cos_separation = (math.sin(sun_dec_rad) * math.sin(moon_dec_rad) + 
-                     math.cos(sun_dec_rad) * math.cos(moon_dec_rad) * 
-                     math.cos(sun_ra_rad - moon_ra_rad))
-    
-    # Ensure value is in valid range for acos
-    cos_separation = max(-1.0, min(1.0, cos_separation))
-    separation_rad = math.acos(cos_separation)
-    
-    # Phase angle is supplementary to separation angle
-    phase_angle_rad = math.pi - separation_rad
-    phase_angle_deg = rad_to_deg(phase_angle_rad)
-    
-    # Calculate illumination fraction using enhanced formula
-    illumination = (1.0 + math.cos(phase_angle_rad)) / 2.0
-    
-    # Apply distance corrections for more accurate illumination
-    earth_sun_distance = sun_pos['distance']  # AU
-    earth_moon_distance = moon_pos['distance']  # km
-    
-    # Distance correction factor
-    distance_factor = (earth_sun_distance / 1.0) * (384400.0 / earth_moon_distance)
-    illumination *= distance_factor
-    
-    # Ensure illumination is in valid range
-    illumination = max(0.0, min(1.0, illumination))
-    
-    # Determine phase name
-    phase_name = _get_moon_phase_name(phase_angle_deg)
-    
-    return {
-        'phase_angle': phase_angle_deg,
-        'illumination': illumination,
-        'phase_name': phase_name
-    }
+def calculate_high_precision_moon_phase(dt: datetime) -> Dict[str, Any]:
+    """Physical phase angle at the Moon, lit fraction, and waxing/waning label."""
+    from ..celestial import calculate_moon_phase, calculate_moon_illumination, get_moon_phase_icon
+    dt = as_utc(validate_datetime(dt))
+    cycle = calculate_moon_phase(dt)
+    lit = calculate_moon_illumination(dt)
+    return dict(phase_angle=math.degrees(math.acos(2*lit-1)),
+                illumination=lit, phase_name=get_moon_phase_icon(cycle)[1])
 
-def _get_moon_phase_name(phase_angle_deg: float) -> str:
-    """Get moon phase name from phase angle"""
-    if phase_angle_deg < 1.0:
-        return "New Moon"
-    elif phase_angle_deg < 89.0:
-        return "Waxing Crescent"
-    elif phase_angle_deg < 91.0:
-        return "First Quarter"
-    elif phase_angle_deg < 179.0:
-        return "Waxing Gibbous"
-    elif phase_angle_deg < 181.0:
-        return "Full Moon"
-    elif phase_angle_deg < 269.0:
-        return "Waning Gibbous"
-    elif phase_angle_deg < 271.0:
-        return "Last Quarter"
-    else:
-        return "Waning Crescent"
 
 def _calculate_nutation(T: float) -> Tuple[float, float]:
     """Calculate nutation in longitude and obliquity"""

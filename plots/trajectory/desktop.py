@@ -6,20 +6,16 @@ This module provides trajectory plotting functions optimized for desktop display
 import matplotlib.pyplot as plt
 import numpy as np
 from datetime import timedelta
-import pytz
-import re
 from matplotlib.patches import Rectangle
-from matplotlib.ticker import MultipleLocator
-from typing import List, Tuple, Optional, Any
 import logging
 
-from ..base import setup_altaz_plot, PlotConfig, get_color_cycle
 from ..utils.common import (
     get_abbreviated_name, 
     calculate_label_offset, 
     find_optimal_label_position,
     configure_azimuth_axis,
     get_visible_azimuth_segments,
+    hour_marker_format,
     split_trajectory_by_azimuth_wrap,
     transform_azimuths_for_display
 )
@@ -27,13 +23,14 @@ from ..utils.common import (
 # Import astronomy functions
 from astronomy import (
     calculate_altaz, calculate_moon_position, calculate_sun_position, is_visible, is_near_moon,
-    utc_to_local, get_local_timezone
+    utc_to_local, local_to_utc, get_local_timezone, find_visibility_window
 )
+from astronomy.visibility import get_twilight_angle
 
 # Import configuration constants
 from config.settings import (
     COLOR_MAP, MIN_ALT, MAX_ALT, MIN_AZ, MAX_AZ,
-    FIGURE_SIZE, GRID_ALPHA, VISIBLE_REGION_ALPHA,
+    GRID_ALPHA, VISIBLE_REGION_ALPHA,
     MOON_TRAJECTORY_COLOR, MOON_LINE_WIDTH, MOON_MARKER_COLOR, 
     MOON_MARKER_SIZE, MOON_INTERFERENCE_COLOR,
     MULTI_NIGHT_COLOR, MULTI_NIGHT_VISUAL_INDICATOR
@@ -43,7 +40,8 @@ from config.settings import (
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-def plot_object_trajectory(ax, obj, start_time, end_time, color, existing_positions=None, schedule=None, use_margins=True):
+def plot_object_trajectory(ax, obj, start_time, end_time, color, existing_positions=None,
+                           schedule=None, use_margins=True, *, show_legend=True, compact=False):
     """
     Plot trajectory with moon proximity checking and legend.
     Elements are plotted in specific z-order:
@@ -73,84 +71,58 @@ def plot_object_trajectory(ax, obj, start_time, end_time, color, existing_positi
     times = []
     alts = []
     azs = []
-    near_moon = []  # Track moon proximity
-    moon_alts = []  # Track moon altitude for each point
-    obj.near_moon = False  # Initialize moon proximity flag
-    hour_times = []
-    hour_alts = []
-    hour_azs = []
-    
-    # Check if this object is scheduled
-    is_scheduled = False
-    if schedule:
-        scheduled_objects = [sched_obj for _, _, sched_obj in schedule]
-        is_scheduled = obj in scheduled_objects
-    
-    # Ensure times are in UTC for calculations
-    if start_time.tzinfo != pytz.UTC:
-        start_time = start_time.astimezone(pytz.UTC)
-    if end_time.tzinfo != pytz.UTC:
-        end_time = end_time.astimezone(pytz.UTC)
-    
-    # Use smaller interval for smoother trajectory
-    current_time = start_time
-    while current_time <= end_time:
-        alt, az = calculate_altaz(obj, current_time)
-        moon_alt, moon_az = calculate_moon_position(current_time)
-        
-        # Check sun position for twilight-aware plotting
-        sun_alt, _ = calculate_sun_position(current_time)
-        from astronomy.visibility import get_twilight_angle
-        is_dark_enough = sun_alt < get_twilight_angle()
-        
-        # Visibility check with optional extended margins
-        margin = 5 if use_margins else 0
-        _az_ok = (az >= MIN_AZ - margin or az <= MAX_AZ + margin) if MIN_AZ > MAX_AZ else (MIN_AZ - margin <= az <= MAX_AZ + margin)
-        if (MIN_ALT - margin <= alt <= MAX_ALT + margin and _az_ok and is_dark_enough):
-            times.append(current_time)
-            alts.append(alt)
-            azs.append(az)
-            
-            # Check moon proximity - only consider when moon is risen
-            is_near = False
-            if moon_alt >= 0:  # Only check interference if moon is above horizon
-                is_near = is_near_moon(alt, az, moon_alt, moon_az, obj.magnitude, current_time)
-            near_moon.append(is_near)
-            moon_alts.append(moon_alt)  # Store moon altitude for each point
-            
-            # Convert to local time for display
-            local_time = utc_to_local(current_time)
-            if local_time.minute == 0:
-                hour_times.append(local_time)
-                hour_alts.append(alt)
-                hour_azs.append(az)
-                
-        current_time += timedelta(minutes=1)  # Use 1-minute intervals for accuracy
-    
-    # Set moon influence flag only if object is affected for a significant period
-    if near_moon:
-        moon_influence_periods = []
-        start_idx = None
-        
-        # Find continuous periods of moon influence
-        for i, is_near in enumerate(near_moon):
-            if is_near and start_idx is None:
-                start_idx = i
-            elif not is_near and start_idx is not None:
-                moon_influence_periods.append((start_idx, i))
-                start_idx = None
-        
-        # Don't forget the last period if it ends with moon influence
-        if start_idx is not None:
-            moon_influence_periods.append((start_idx, len(near_moon)))
-        
-        # Calculate total influence time
-        total_influence_minutes = sum(end - start for start, end in moon_influence_periods)
-        
-        # Set flag if moon influence is significant (more than 15 minutes)
-        obj.near_moon = total_influence_minutes >= 15
-        obj.moon_influence_periods = moon_influence_periods  # Store periods for later use
-    
+    moon_times, moon_alts, moon_azs = [], [], []
+    hour_times, hour_alts, hour_azs = [], [], []
+    is_scheduled = any(target is obj for _, _, target in schedule or [])
+
+    # Reuse the planner's windows. A standalone trajectory (without a plan)
+    # still applies the configured darkness and field checks.
+    start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
+    hour_format = hour_marker_format(start_time, end_time)
+    twilight = get_twilight_angle()
+    planned = hasattr(obj, 'visibility_periods')
+    if planned:
+        windows = find_visibility_window(obj, utc_to_local(start_time), utc_to_local(end_time),
+                                         use_margins=use_margins)
+    else:
+        windows = [(start_time, end_time)]
+
+    # Keep the planner's datetime-based moon periods intact for later charts.
+    moon_periods = getattr(obj, 'moon_influence_periods', None)
+    if moon_periods is not None and all(hasattr(a, 'tzinfo') for a, _ in moon_periods):
+        moon_periods = [(local_to_utc(a), local_to_utc(b)) for a, b in moon_periods]
+    else:
+        moon_periods = None
+
+    for begin, finish in windows:
+        current_time = local_to_utc(begin)
+        stop = local_to_utc(finish)
+        while current_time < stop:
+            alt, az = calculate_altaz(obj, current_time)
+            if planned or (is_visible(alt, az, use_margins) and
+                           calculate_sun_position(current_time)[0] < twilight):
+                times.append(current_time)
+                alts.append(alt)
+                azs.append(az)
+
+                if moon_periods is None:
+                    moon_alt, moon_az = calculate_moon_position(current_time)
+                    near = moon_alt >= 0 and is_near_moon(
+                        alt, az, moon_alt, moon_az, obj.magnitude, current_time)
+                else:
+                    near = any(a <= current_time < b for a, b in moon_periods)
+                if near:
+                    moon_times.append(current_time)
+                    moon_alts.append(alt)
+                    moon_azs.append(az)
+
+                local_time = utc_to_local(current_time)
+                if local_time.minute == 0:
+                    hour_times.append(local_time)
+                    hour_alts.append(alt)
+                    hour_azs.append(az)
+            current_time += timedelta(minutes=1)
+
     if azs:
         plot_azs = transform_azimuths_for_display(azs, MIN_AZ, MAX_AZ)
         plot_hour_azs = transform_azimuths_for_display(hour_azs, MIN_AZ, MAX_AZ)
@@ -168,47 +140,29 @@ def plot_object_trajectory(ax, obj, start_time, end_time, color, existing_positi
             line_style = '--'
         
         # Plot base trajectory (lowest z-order), split across wrap jumps in display space
-        for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(plot_azs, alts):
+        for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(plot_azs, alts, times=times):
             ax.plot(seg_az, seg_alt, line_style, color=plot_color, linewidth=1.5, alpha=0.3, zorder=1)
         
-        # Plot moon-affected segments if any
-        if hasattr(obj, 'moon_influence_periods'):
-            for start_idx, end_idx in obj.moon_influence_periods:
-                # Validate that moon is actually above horizon during this segment
-                valid_segment = True
-                for i in range(start_idx, min(end_idx+1, len(moon_alts))):
-                    if moon_alts[i] < 0:  # Moon below horizon
-                        valid_segment = False
-                        break
-                
-                if valid_segment:
-                    # Plot moon-affected segment split around wrap boundaries
-                    moon_seg_az = plot_azs[start_idx:end_idx+1]
-                    moon_seg_alt = alts[start_idx:end_idx+1]
-                    for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(moon_seg_az, moon_seg_alt):
-                        ax.plot(seg_az,
-                               seg_alt,
-                               line_style,
-                               color=MOON_INTERFERENCE_COLOR,
-                               linewidth=2,
-                               zorder=2)
-        
-        # Add label only once
-        legend = ax.get_legend()
-        obj_name = get_abbreviated_name(obj.name)
-        existing_labels = [t.get_text() for t in legend.get_texts()] if legend else []
-        
-        if obj_name not in existing_labels:
-            # Add a dummy line for the legend
-            ax.plot([], [], line_style, color=plot_color, 
-                   linewidth=2, label=obj_name)
-            # Refresh legend when a new labeled artist is added.
-            ax.legend()
-        
-        # Add hour markers
+        moon_x = transform_azimuths_for_display(moon_azs, MIN_AZ, MAX_AZ)
+        for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(moon_x, moon_alts, times=moon_times):
+            ax.plot(seg_az, seg_alt, line_style, color=MOON_INTERFERENCE_COLOR,
+                    linewidth=2, zorder=2)
+
+        # Batch plots finalize their legend once, after all targets are drawn.
+        if show_legend:
+            obj_name = get_abbreviated_name(obj.name)
+            if obj_name not in ax.get_legend_handles_labels()[1]:
+                ax.plot([], [], line_style, color=plot_color, linewidth=2, label=obj_name)
+                if existing_positions is None:
+                    ax.legend()
+
+        # On crowded charts keep the hourly dots and use the time chart for labels.
+        if compact:
+            ax.plot(plot_hour_azs, hour_alts, 'o', color=plot_color, markersize=3, zorder=3)
+            hour_times = []
         for t, az, alt in zip(hour_times, plot_hour_azs, hour_alts):
             ax.plot(az, alt, 'o', color=plot_color, markersize=6, zorder=3)
-            ax.annotate(f'{t.hour:02d}h', 
+            ax.annotate(t.strftime(hour_format),
                        (az, alt),
                        xytext=(5, 5),
                        textcoords='offset points',
@@ -252,12 +206,12 @@ def plot_object_trajectory(ax, obj, start_time, end_time, color, existing_positi
                        textcoords='offset points',
                        color=plot_color,
                        fontweight='bold',
-                       fontsize=10,
+                       fontsize=8 if compact else 10,
                        bbox=dict(boxstyle="round,pad=0.2", facecolor=label_bg_color, alpha=label_alpha),
                        zorder=15)
             existing_positions.append(label_pos)
 
-def plot_moon_trajectory(ax, start_time, end_time, use_margins=True):
+def plot_moon_trajectory(ax, start_time, end_time, use_margins=True, *, show_legend=True):
     """Plot moon trajectory and add it to the legend"""
     times = []
     alts = []
@@ -266,14 +220,10 @@ def plot_moon_trajectory(ax, start_time, end_time, use_margins=True):
     hour_alts = []
     hour_azs = []
     
-    # Ensure times are in UTC for calculations
-    if start_time.tzinfo != pytz.UTC:
-        start_time = start_time.astimezone(pytz.UTC)
-    if end_time.tzinfo != pytz.UTC:
-        end_time = end_time.astimezone(pytz.UTC)
-    
+    start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
+    hour_format = hour_marker_format(start_time, end_time)
     current_time = start_time
-    while current_time <= end_time:
+    while current_time < end_time:
         alt, az = calculate_moon_position(current_time)
         if is_visible(alt, az, use_margins=use_margins):
             times.append(current_time)
@@ -294,15 +244,15 @@ def plot_moon_trajectory(ax, start_time, end_time, use_margins=True):
         plot_hour_azs = transform_azimuths_for_display(hour_azs, MIN_AZ, MAX_AZ)
 
         # Plot moon trajectory split around azimuth wrap boundaries
-        for idx, (seg_az, seg_alt) in enumerate(split_trajectory_by_azimuth_wrap(plot_azs, alts)):
+        for idx, (seg_az, seg_alt) in enumerate(split_trajectory_by_azimuth_wrap(plot_azs, alts, times=times)):
             ax.plot(seg_az, seg_alt, '-', color=MOON_TRAJECTORY_COLOR,
-                   linewidth=MOON_LINE_WIDTH, label='Moon' if idx == 0 else None, zorder=2)
+                   linewidth=MOON_LINE_WIDTH, label='Moon' if show_legend and idx == 0 else None, zorder=2)
         
         # Add hour markers
         for t, az, alt in zip(hour_times, plot_hour_azs, hour_alts):
             ax.plot(az, alt, 'o', color=MOON_MARKER_COLOR, 
                    markersize=MOON_MARKER_SIZE, zorder=3)
-            ax.annotate(f'{t.hour:02d}h', 
+            ax.annotate(t.strftime(hour_format),
                        (az, alt),
                        xytext=(5, 5),
                        textcoords='offset points',
@@ -313,7 +263,8 @@ def plot_moon_trajectory(ax, start_time, end_time, use_margins=True):
 def plot_quarterly_trajectories(objects, start_time, end_time, schedule=None, use_margins=True):
     """Create 4-quarter trajectory plots to reduce visual clutter"""
     
-    # Calculate quarter durations
+    # Divide elapsed observing time, including on clock-change nights.
+    start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
     total_duration = end_time - start_time
     quarter_duration = total_duration / 4
     
@@ -328,30 +279,18 @@ def plot_quarterly_trajectories(objects, start_time, end_time, schedule=None, us
     quarter_objects = {'Q1': [], 'Q2': [], 'Q3': [], 'Q4': []}
     
     for obj in objects:
-        # Check visibility in each quarter
+        periods = find_visibility_window(obj, utc_to_local(start_time), utc_to_local(end_time),
+                                         use_margins=use_margins)
         for quarter_name, (q_start, q_end) in quarters.items():
-            # Sample a few time points in the quarter to check visibility
-            sample_times = [
-                q_start + (q_end - q_start) * i / 4 
-                for i in range(5)
-            ]
-            
-            visible_in_quarter = False
-            for sample_time in sample_times:
-                alt, az = calculate_altaz(obj, sample_time)
-                if is_visible(alt, az, use_margins=use_margins):
-                    visible_in_quarter = True
-                    break
-            
-            if visible_in_quarter:
+            if any(local_to_utc(a) < q_end and local_to_utc(b) > q_start for a, b in periods):
                 quarter_objects[quarter_name].append(obj)
-    
+
     # Create 2x2 subplot with more space for cleaner look
     fig = plt.figure(figsize=(16, 12))
     gs = fig.add_gridspec(2, 2, hspace=0.25, wspace=0.15)
     
     # Use the same date as the original for consistency
-    night_date = start_time.date()
+    night_date = utc_to_local(start_time).date()
     fig.suptitle(f'Object Trajectories by Night Quarter - {night_date}', fontsize=16, fontweight='bold')
     
     quarter_names = ['Q1', 'Q2', 'Q3', 'Q4']
@@ -423,7 +362,7 @@ def plot_quarterly_trajectories(objects, start_time, end_time, schedule=None, us
         local_tz = get_local_timezone()
         q_start_local = q_start.astimezone(local_tz)
         q_end_local = q_end.astimezone(local_tz)
-        time_text = f"{q_start_local.strftime('%H:%M')} - {q_end_local.strftime('%H:%M')}"
+        time_text = f"{q_start_local:%H:%M %Z} - {q_end_local:%H:%M %Z}"
         ax.text(0.02, 0.98, time_text, transform=ax.transAxes, 
                 bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.4),
                 verticalalignment='top', fontsize=10, fontweight='bold')
@@ -439,7 +378,7 @@ def plot_quarterly_trajectories(objects, start_time, end_time, schedule=None, us
             scheduled_in_quarter = []
             for sched_start, sched_end, sched_obj in schedule:
                 # Check if schedule overlaps with this quarter
-                if (sched_start < q_end and sched_end > q_start and 
+                if (local_to_utc(sched_start) < q_end and local_to_utc(sched_end) > q_start and
                     sched_obj in quarter_visible_objects):
                     scheduled_in_quarter.append(sched_obj.name)
             
@@ -474,192 +413,13 @@ def plot_quarterly_trajectories(objects, start_time, end_time, schedule=None, us
     return fig
 
 def plot_moon_trajectory_no_legend(ax, start_time, end_time, use_margins=True):
-    """Plot moon trajectory without adding legend entries"""
-    times = []
-    alts = []
-    azs = []
-    hour_times = []
-    hour_alts = []
-    hour_azs = []
-    
-    # Ensure times are in UTC for calculations
-    if start_time.tzinfo != pytz.UTC:
-        start_time = start_time.astimezone(pytz.UTC)
-    if end_time.tzinfo != pytz.UTC:
-        end_time = end_time.astimezone(pytz.UTC)
-    
-    current_time = start_time
-    while current_time <= end_time:
-        alt, az = calculate_moon_position(current_time)
-        if is_visible(alt, az, use_margins=use_margins):
-            times.append(current_time)
-            alts.append(alt)
-            azs.append(az)
-            
-            # Convert to local time for display
-            local_time = utc_to_local(current_time)
-            if local_time.minute == 0:
-                hour_times.append(local_time)
-                hour_alts.append(alt)
-                hour_azs.append(az)
-                
-        current_time += timedelta(minutes=1)
-    
-    if azs:
-        plot_azs = transform_azimuths_for_display(azs, MIN_AZ, MAX_AZ)
-        plot_hour_azs = transform_azimuths_for_display(hour_azs, MIN_AZ, MAX_AZ)
+    """Use the same lunar path and local time markers in detail views."""
+    plot_moon_trajectory(ax, start_time, end_time, use_margins=use_margins,
+                         show_legend=False)
 
-        # Plot moon trajectory (no label for legend)
-        for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(plot_azs, alts):
-            ax.plot(seg_az, seg_alt, '-', color=MOON_TRAJECTORY_COLOR,
-                   linewidth=MOON_LINE_WIDTH, zorder=2)
-        
-        # Add hour markers
-        for t, az, alt in zip(hour_times, plot_hour_azs, hour_alts):
-            ax.plot(az, alt, 'o', color=MOON_MARKER_COLOR, 
-                   markersize=MOON_MARKER_SIZE, zorder=3)
-            ax.annotate(f'{t.hour:02d}h', 
-                       (az, alt),
-                       xytext=(5, 5),
-                       textcoords='offset points',
-                       fontsize=8,
-                       color=MOON_MARKER_COLOR,
-                       zorder=3)
 
-def plot_object_trajectory_no_legend(ax, obj, start_time, end_time, color, existing_positions=None, schedule=None, use_margins=True):
-    """Plot object trajectory without adding legend entries"""
-    times = []
-    alts = []
-    azs = []
-    near_moon = []
-    moon_alts = []
-    obj.near_moon = False
-    hour_times = []
-    hour_alts = []
-    hour_azs = []
-    
-    # Check if this object is scheduled
-    is_scheduled = False
-    if schedule:
-        scheduled_objects = [sched_obj for _, _, sched_obj in schedule]
-        is_scheduled = obj in scheduled_objects
-    
-    # Ensure times are in UTC for calculations
-    if start_time.tzinfo != pytz.UTC:
-        start_time = start_time.astimezone(pytz.UTC)
-    if end_time.tzinfo != pytz.UTC:
-        end_time = end_time.astimezone(pytz.UTC)
-    
-    current_time = start_time
-    while current_time <= end_time:
-        alt, az = calculate_altaz(obj, current_time)
-        moon_alt, moon_az = calculate_moon_position(current_time)
-        
-        # Visibility check with optional extended margins
-        margin = 5 if use_margins else 0
-        _az_ok = (az >= MIN_AZ - margin or az <= MAX_AZ + margin) if MIN_AZ > MAX_AZ else (MIN_AZ - margin <= az <= MAX_AZ + margin)
-        if (MIN_ALT - margin <= alt <= MAX_ALT + margin and _az_ok):
-            times.append(current_time)
-            alts.append(alt)
-            azs.append(az)
-            
-            # Check moon proximity
-            is_near = False
-            if moon_alt >= 0:
-                is_near = is_near_moon(alt, az, moon_alt, moon_az, obj.magnitude, current_time)
-            near_moon.append(is_near)
-            moon_alts.append(moon_alt)
-            
-            # Hour markers
-            local_time = utc_to_local(current_time)
-            if local_time.minute == 0:
-                hour_times.append(local_time)
-                hour_alts.append(alt)
-                hour_azs.append(az)
-                
-        current_time += timedelta(minutes=1)
-    
-    if not azs:
-        return
-    
-    # Determine line style
-    line_style = '-' if getattr(obj, 'sufficient_time', True) else '--'
-
-    plot_azs = transform_azimuths_for_display(azs, MIN_AZ, MAX_AZ)
-    plot_hour_azs = transform_azimuths_for_display(hour_azs, MIN_AZ, MAX_AZ)
-    
-    # Plot base trajectory (no label for legend), split around azimuth wrap
-    for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(plot_azs, alts):
-        ax.plot(seg_az, seg_alt, line_style, color=color, linewidth=1.5, alpha=0.3, zorder=1)
-    
-    # Plot moon-affected segments if any
-    if hasattr(obj, 'moon_influence_periods'):
-        for start_idx, end_idx in obj.moon_influence_periods:
-            # Handle both integer indices and datetime objects
-            if isinstance(start_idx, int) and isinstance(end_idx, int):
-                # Original integer-based approach
-                valid_segment = True
-                for i in range(start_idx, min(end_idx+1, len(moon_alts))):
-                    if moon_alts[i] < 0:
-                        valid_segment = False
-                        break
-                
-                if valid_segment:
-                    moon_seg_az = plot_azs[start_idx:end_idx+1]
-                    moon_seg_alt = alts[start_idx:end_idx+1]
-                    for seg_az, seg_alt in split_trajectory_by_azimuth_wrap(moon_seg_az, moon_seg_alt):
-                        ax.plot(seg_az,
-                               seg_alt,
-                               line_style,
-                               color=MOON_INTERFERENCE_COLOR,
-                               linewidth=2,
-                               zorder=2)
-    
-    # Add hour markers
-    for t, az, alt in zip(hour_times, plot_hour_azs, hour_alts):
-        ax.plot(az, alt, 'o', color=color, markersize=6, zorder=3)
-        ax.annotate(f'{t.hour:02d}h', 
-                   (az, alt),
-                   xytext=(5, 5),
-                   textcoords='offset points',
-                   fontsize=8,
-                   color=color,
-                   zorder=3)
-    
-    # Add abbreviated name near trajectory
-    if existing_positions is None:
-        existing_positions = []
-        
-    # Collect hour positions for avoiding overlap
-    hour_positions = [(az, alt) for az, alt in zip(plot_hour_azs, hour_alts)]
-    existing_labels = []  # No legend in this version
-    
-    label_pos_tuple = find_optimal_label_position(plot_azs, alts, hour_positions, existing_positions, 
-                                           existing_labels, margin=6)
-    if label_pos_tuple and len(label_pos_tuple) >= 2:
-        label_pos = (label_pos_tuple[0], label_pos_tuple[1])
-        abbreviated_name = get_abbreviated_name(obj.name)
-        # Calculate smart offset
-        trajectory_idx = len(plot_azs) // 2
-        offset_x, offset_y = calculate_label_offset(label_pos[0], label_pos[1], trajectory_idx, plot_azs, alts)
-        
-        # Choose label background color based on scheduling status
-        if is_scheduled:
-            # Yellow transparent background for scheduled objects
-            label_bg_color = "yellow"
-            label_alpha = 0.6  # Slightly more opaque for better visibility of yellow
-        else:
-            # White transparent background for non-scheduled objects
-            label_bg_color = "white"
-            label_alpha = 0.4
-        
-        ax.annotate(abbreviated_name, 
-                   label_pos,
-                   xytext=(offset_x, offset_y),
-                   textcoords='offset points',
-                   color=color,
-                   fontweight='bold',
-                   fontsize=10,
-                   bbox=dict(boxstyle="round,pad=0.2", facecolor=label_bg_color, alpha=label_alpha),
-                   zorder=15)
-        existing_positions.append(label_pos) 
+def plot_object_trajectory_no_legend(ax, obj, start_time, end_time, color,
+                                     existing_positions=None, schedule=None, use_margins=True):
+    """Use the same visibility and moon checks in quarterly views."""
+    plot_object_trajectory(ax, obj, start_time, end_time, color, existing_positions,
+                           schedule, use_margins=use_margins, show_legend=False)

@@ -1,321 +1,71 @@
-# AstroScope Planner Mobile App
+# AstroScope 1.4.1 for iPhone and iPad
 
-> **🧪 EXPERIMENTAL & ⚠️ UNSTABLE**: This mobile app is currently in experimental development and may contain bugs or incomplete features. For production use, please use the desktop version or iOS Pythonista wrapper scripts instead.
-> 
-> **Recommended Alternative**: Use the fully tested [iOS Pythonista wrapper scripts](../documentation/mobile-app/SETUP_GUIDE.md) for reliable mobile access.
+Extract the entire ZIP into a new writable folder. Keep the catalogs, configuration, scripts and web interface together. Wait for any cloud files to finish downloading. Use **one** of these launch methods.
 
-A Kivy-based mobile application for astrophotography planning that integrates the powerful astropy calculation engine.
+- **Pythonista 3.4** — copy the entire folder into Pythonista's files. Open and run [mobile_app/main.py](main.py). The interface opens inside Pythonista.
+- **Juno 5** — open the extracted root folder as a project, choose `mobile_app/main.py` as the script target, press Run and open the Browser tab in Output.
 
-## Features
+The app serves its own interface on a random loopback port. If the view does not appear automatically, open the printed address in the host's built-in browser while the script runs. Stop the previous run before launching again. If iOS suspends the host, return to it and restart if necessary. The current build was tested with local browsers and simulated launchers. Physical iOS testing is pending.
 
-- **Tonight's Targets**: View optimized list of observable targets for your location
-- **Target Details**: Detailed information including visibility windows, imaging recommendations, and technical data
-- **Mosaic Planning**: Plan complex mosaic imaging projects with automatic panel calculation
-- **Multiple Strategies**: Choose from 6 different scheduling strategies
-- **Location Management**: GPS support and saved location profiles
-- **Cross-Platform**: Runs on Android, iOS, and desktop platforms
+No package install or internet connection is needed for planning. Python uses the system time-zone database or the host's existing pytz package. The optional Pythonista photo picker uses its built-in photos module. The local browser also offers a file chooser. Reference astronomy packages and desktop plotting tools stay outside the mobile ZIP.
 
-## Installation
+## First launch and returning to the app
 
-### Development Setup
+- The first launch opens **Sky** at Milano with Vespera Passenger in Alt/Az. **No target · night sky** shows the dome and opening. The initial time follows **Live** during the observing night or previews the **Midpoint** outside it. Tap the active **Sky** tab to reveal Setup, Night and the date arrows. The mobile defaults are in the ios section of config.json. The command-line defaults are independent.
+- In **Targets**, **First visible** sorts by the start of each target’s first clear interval. The duration on the right is still its longest continuous interval. Choose **Best imaging** to rank by score.
+- Tap **Full screen** in Sky for the entire app viewport. Tap **Exit** or press Escape to return. Your target, zoom, simulation and Fit FOV return point remain intact. The close button and system bars belong to the host. Clear the selection in the picker to see the untargeted sky again.
+- **Wikipedia** is available below the standard sky map and in expanded target and chart details. It opens English Wikipedia for the selected object, or the first listed member of a mosaic. For obscure entries the app can open a Wikipedia search. Only opening a link requires internet access. External pages may be bright in red mode.
+- The active tab, subviews, order, target type, layers, strategy and successful setup are saved with Night in astroscope-display.json. The search, hour and selected object return for the same setup and evening. Auto advances to the next observing night. A manually selected date remains in use until **Setup → Auto**. Full screen, unsaved edits, live playback and the exact zoom are temporary.
+- **Upgrade from 1.3 or 1.4** in a new folder. Stop the previous script. Copy observatory.json next to config.json to keep measurements, exposure settings and the logbook. Leave astroscope-display.json in the old folder to start at Milano. Copy that second file only to restore the previous display choices, including the last site. Keep any custom site entries with the same IDs. To reset just the last view and colour, stop the app and move astroscope-display.json to a backup. Keep observatory.json, which contains the observing profiles and logbook.
 
-1. Install Python 3.8+ and pip
-2. Install Kivy and dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Run the app:
-   ```bash
-   python main.py
-   ```
+## Fixes in 1.4.1
 
-### Building for Android
+- The launcher loads the server, catalogs and settings from the folder containing the script, even when Pythonista has already run an older release. Check for **AstroScope 1.4.1** in the Pythonista title.
+- To return from another saved setup, tap the active tab, open **Setup**, tap **Use Milano · Vespera Passenger**, then **View updated night**. This switches the site and telescope without erasing any opening or log. Choose **Auto** separately if you had set a date.
+- Open a row in **Targets** to select it for the **Sky** and **Charts** tabs. Selecting a nested member of a mosaic works the same way. The row still opens if the optional Wikipedia script is unavailable.
+- In **Sky** tap the printed target name or the ring. If two objects share a position, use the selector above the map to choose the exact catalogue entry.
 
-1. Install Buildozer:
-   ```bash
-   pip install buildozer
-   ```
-2. Initialize and build:
-   ```bash
-   buildozer android debug
-   ```
+## Changes in 1.3
 
-### Building for iOS
+- **Setup** saves Bortle and optional moonless SQM per observatory, filter and gain per telescope, and the SNR goal and source spectrum across setups. Leave gain blank for the device default. Change the frame length in **Plan → Imaging**. Tap **View updated night** after editing Setup.
+- **Targets → Exposure and panels** explains the scheduled grid, required full coverage, time per panel and Moon influence. The schedule accounts for changing brightness during the actual block. For a feature within an extended target, set its optional surface brightness in **Plan → Logbook**.
+- See the [exposure guide](../documentation/EXPOSURE.md) and [instrument references](../documentation/GAIN_FILTER_SOURCES.md) for the assumptions behind the estimates. Read noise versus gain and filter throughput are approximate.
+- **Upgrading** from 1.2 uses a fresh folder. Stop the old script and copy observatory.json and astroscope-display.json if present to the new root. Old log entries are credited to Astro or broadband. Keep your old folder as a backup.
 
-1. Install kivy-ios:
-   ```bash
-   pip install kivy-ios
-   ```
-2. Build dependencies:
-   ```bash
-   toolchain build python3 kivy
-   ```
-3. Create Xcode project:
-   ```bash
-   toolchain create AstroScope .
-   ```
+## Changes in 1.2
 
-## Architecture
+- **Night** next to Setup switches to red light. Tap **Colour** to switch back. The choice is saved in `astroscope-display.json` beside `observatory.json`. iOS controls and other apps may still be bright. Tap the active tab to get back to the header.
+- **View updated night** uses the latest setup and retries a failed preview. The planner can resume a long calculation after a brief interruption. If both automatic and manual retries fail, stop the old script and launch `mobile_app/main.py` again.
+- The six tabs and the Targets time scale stay above the scrolling page. A logbook save keeps the target you just selected in view.
 
-The app is built with a modular architecture:
+## First use
 
-- **main.py**: Main application entry point
-- **screens/**: Individual screen implementations (8 screens total)
-- **utils/**: Utility modules for state management and core functionality
-- **widgets/**: Custom UI components and plotting widgets
-- **assets/**: Images, icons, and resources
+1. **Setup** selects the site, telescope, mount and local evening. Auto uses the current observing night through dawn and then advances to the next night. The arrows move one evening at a time. Site time applies even when the phone is in another time zone. Open the Moon summary to check the selected optics.
+2. **Balcony → Opening → Dimensions** is the recommended start for nearby straight walls and a ceiling. Mark the tripod feet and measure distances in centimetres from the imaging lens. Expand **Where to place the tape** for two diagrams. Enter true bearing clockwise from north. If the top of the rail is 12 cm below the lens, enter −12. Check lens movement separately for each mount.
+3. For an irregular outline use **Measured**, adding upper and lower angles at each bearing. **Angles** provides quick draggable limits. Draw exclusions for posts or pipes, check rotation and choose **Apply & replan**. Only the preview changes before you apply. You can restore the previous opening. The initial limits are the original site estimates with a 0.5° inward buffer. Replace them with your own measurements.
+4. Save the **Vespera Passenger Alt/Az**, **DWARF Mini Alt/Az** and **DWARF Mini EQ** openings separately. The camera height and viewpoint can differ. The EQ field turns relative to the balcony. The mini's automatic mosaic mode is enabled in EQ. Its wide finder is a calibration aid. Framing uses the telephoto sensor.
+5. **Balcony → Photo fit** can combine overlapping wide images. For the Passenger, put a phone as close as possible to the imaging lens. Register at least three measured points, use stars with a UTC capture time, or import a matching plate solution. Check and correct the sky outline before saving. Automatic star matching is experimental. The screenshots are design references and supply no measurements.
+6. Verify several start and end times with short telephoto exposures. **Balcony → Edge checks** records observed positions. For a clock reading in a repeated local hour, select UTC and enter the actual UTC time. Refine a measured mask with upper and lower centre crossings, preview the result, and apply only after review. Correct physical dimensions directly.
 
-### **📱 Screen Architecture & User Experience**
+## Planning a session
 
-The mobile app features 8 specialized screens designed for optimal touch interaction and astrophotography workflow:
+| Screen | What to check |
+| --- | --- |
+| **Targets** | Search, filter by time, sort by first visibility, score, name or longest block, and expand a target. The minimum visible time uses the sum of all clear intervals. A single exposure block must fit in one interval. Set the minimum to zero to see short opportunities. |
+| **Sky** | Tap an object or choose it from the list. Pinch or use **Fit FOV** to see the sensor rectangle and enclosing circle. **Sweep** shows the planned mosaic envelope when available. Tap **Restore** to return to the previous view at the current time. **Default** follows the selected object at 97°. **All sky** centres on the zenith. Drag, play the night, or select **Live** for the current time. **Best block** centres the recommended individual exposure. **Longest** uses the longest clear interval when no exposure is proposed. This is a local sky simulation without telescope telemetry. |
+| **Charts** | Choose altitude over time, altitude by azimuth or both. Compare targets or select a single one. Bright segments indicate usable field windows. Violet dots trace the raw edges at the target azimuth. Amber marks the Moon. The mosaic grid uses shared intervals. |
+| **Plan → Tonight** | Compare the scheduling strategies. Best imaging window uses continuous time, completion, altitude, Moon, framing and priority. A booking uses complete frames with a setup allowance. The Sky button on a booking opens at its midpoint. |
+| **Plan → Imaging** | Adjust the frame duration, overhead and relative weights. Start with the settings you use on the instrument. Exposure estimates and mosaic dimensions depend on assumptions and firmware. |
+| **Plan → Logbook** | Add only accepted minutes. History includes all dates. The selected evening receives credit through that evening, with no credit for later sessions. Enter zero minutes to update only the priority. |
+| **Report** | Copy the current night into Notes. A matching desktop multi-night run uses the same planning engine. |
 
-#### **🏠 Home Screen** (`home_screen.py`)
-**Purpose**: Main dashboard providing tonight's overview and quick actions
-- **UX Flow**: Entry point → Quick overview → Navigate to specific features
-- **Key Features**:
-  - Tonight's best targets summary with visibility windows
-  - Moon phase display with illumination percentage
-  - Astronomical twilight times (civil, nautical, astronomical)
-  - Weather-aware recommendations
-  - Quick action buttons for common tasks
-- **Touch Interactions**: 
-  - Tap target cards to view details
-  - Swipe for additional target recommendations
-  - Pull-to-refresh for updated calculations
-- **Visual Design**: Dark theme optimized for night use, large touch targets
+Verify a change by selecting Milano and the Passenger, then switching to the mini in EQ. Check the sensor, mount and field in the summary, the sky frame, the imaging settings and the report. On the evening of 28 March 2026 in Italy, hourly choices skip 02:00. On 24 October 2026 they show 02:00 CEST and 02:00 CET separately.
 
-#### **🎯 Targets Screen** (`targets_screen.py`)
-**Purpose**: Browse and filter available celestial objects
-- **UX Flow**: Browse catalog → Apply filters → Select targets → Add to session
-- **Key Features**:
-  - Comprehensive object catalog with real-time visibility
-  - Advanced filtering by object type, magnitude, size, constellation
-  - Sort by visibility, altitude, transit time, or imaging priority
-  - Search functionality with autocomplete
-  - Batch selection for session planning
-- **Touch Interactions**:
-  - Swipe left/right to navigate object categories
-  - Long-press for multi-select mode
-  - Pinch-to-zoom on object thumbnails
-  - Filter drawer with touch-friendly controls
-- **Visual Design**: Grid/list view toggle, visual magnitude indicators, altitude graphs
+## Data and limits
 
-#### **📋 Target Detail Screen** (`target_detail_screen.py`)
-**Purpose**: Comprehensive information for individual celestial objects
-- **UX Flow**: Select target → View details → Plan imaging → Add to session
-- **Key Features**:
-  - Complete object information (coordinates, magnitude, size, type)
-  - Real-time visibility chart with altitude/azimuth tracking
-  - Imaging recommendations (exposure time, filter suggestions)
-  - Best imaging windows for tonight and upcoming nights
-  - Historical observation data and notes
-- **Touch Interactions**:
-  - Swipe between detail tabs (Info, Visibility, Imaging, Notes)
-  - Pinch-to-zoom on star charts and images
-  - Tap-and-hold for coordinate copying
-  - Gesture-based chart navigation
-- **Visual Design**: Full-screen charts, tabbed interface, contextual action buttons
+- The first save creates `observatory.json` in the project root. Profile, frame duration, weights, log and checks are separate for each site ID, telescope ID and mount. Keep a backup. Stop the old run and copy this file into a fresh release to transfer measurements. Personal images are never saved in this file. For a desktop plan, copy the same file to the desktop project root. There is no automatic cloud sync.
+- The initial site and telescope come from [config.json](../config.json) and [scope_data.json](../scope_data.json). To keep two balconies at one address, duplicate the site in the locations dictionary under a new ID with a distinct name and `default` set to false. Restart the script after editing a configuration file. Preserve existing IDs to retain their history.
+- The planner samples each minute and checks sensitive clear intervals more frequently. Very short gaps can escape detection. Check the first and last exposures and allow extra clearance. The model cannot check physical collisions, tracking failures, weather or the exact firmware path of a mosaic.
+- The default catalog has 280 entries before nightly cuts. The area threshold in [config.json](../config.json) is 225 square arcminutes. Lowering it can slow down planning. Confirm framing for IC 1318, NGC 2184 and NGC 7000 because catalog centres differ.
 
-#### **🧩 Mosaic Screen** (`mosaic_screen.py`)
-**Purpose**: Plan complex mosaic imaging projects
-- **UX Flow**: Select large object → Configure mosaic → Preview layout → Generate plan
-- **Key Features**:
-  - Automatic mosaic panel calculation based on telescope FOV
-  - Visual mosaic preview with panel overlap indicators
-  - Exposure time optimization per panel
-  - Sequence planning with optimal panel order
-  - Export capabilities for telescope control software
-- **Touch Interactions**:
-  - Drag to adjust mosaic center point
-  - Pinch-to-zoom for detailed panel view
-  - Tap panels to view individual exposure settings
-  - Swipe to navigate between mosaic configurations
-- **Visual Design**: Interactive mosaic grid, color-coded panels, progress indicators
-
-#### **📅 Session Planner Screen** (`session_planner_screen.py`)
-**Purpose**: Complete observation session planning and optimization
-- **UX Flow**: Set session parameters → Add targets → Optimize schedule → Export plan
-- **Key Features**:
-  - Session duration and timing configuration
-  - Target priority and time allocation
-  - Automatic schedule optimization using multiple strategies
-  - Real-time session timeline with altitude curves
-  - Equipment change notifications and setup reminders
-- **Touch Interactions**:
-  - Drag-and-drop target reordering
-  - Swipe to remove targets from session
-  - Tap timeline for detailed timing information
-  - Long-press for target-specific options
-- **Visual Design**: Timeline view, Gantt-style scheduling, priority indicators
-
-#### **🔭 Scope Selection Screen** (`scope_selection_screen.py`)
-**Purpose**: Choose and configure telescope equipment
-- **UX Flow**: Browse telescopes → Compare specifications → Select configuration → Apply settings
-- **Key Features**:
-  - Comprehensive telescope database (Vaonis Vespera series, ZWO Seestar, DwarfLab Dwarf, custom)
-  - Side-by-side specification comparison
-  - FOV visualization for different targets
-  - Custom telescope configuration support
-  - Equipment-specific recommendations
-- **Touch Interactions**:
-  - Swipe between telescope cards
-  - Tap for detailed specifications
-  - Pinch-to-zoom on FOV comparisons
-  - Toggle switches for feature comparison
-- **Visual Design**: Card-based layout, specification tables, visual FOV indicators
-
-#### **⚙️ Settings Screen** (`settings_screen.py`)
-**Purpose**: App configuration and user preferences
-- **UX Flow**: Access settings → Modify preferences → Save configuration → Apply changes
-- **Key Features**:
-  - Location management with GPS integration
-  - Observation preferences and constraints
-  - Display settings (theme, units, chart preferences)
-  - Data management (cache, offline catalogs)
-  - Account and sync settings
-- **Touch Interactions**:
-  - Toggle switches for boolean preferences
-  - Slider controls for numerical values
-  - Tap to edit text fields
-  - Swipe to delete saved locations
-- **Visual Design**: Grouped settings, clear section headers, immediate feedback
-
-#### **📊 Reports Screen** (`reports_screen.py`)
-**Purpose**: Generate and view observation reports
-- **UX Flow**: Select report type → Configure parameters → Generate report → View/export results
-- **Key Features**:
-  - Multiple report formats (session summary, target analysis, equipment comparison)
-  - Customizable date ranges and filtering
-  - Visual charts and graphs
-  - Export to PDF, CSV, or image formats
-  - Historical session tracking
-- **Touch Interactions**:
-  - Swipe between report sections
-  - Pinch-to-zoom on charts and graphs
-  - Tap to drill down into detailed data
-  - Long-press for export options
-- **Visual Design**: Chart-heavy interface, export controls, data visualization
-
-### **🎨 User Experience Design Principles**
-
-#### **Touch-First Design**
-- **Large Touch Targets**: Minimum 44pt touch targets for easy finger navigation
-- **Gesture Support**: Intuitive swipe, pinch, and tap gestures throughout the app
-- **Haptic Feedback**: Tactile responses for important actions and confirmations
-- **Edge-to-Edge Design**: Full-screen layouts optimized for modern mobile devices
-
-#### **Night Vision Optimization**
-- **Dark Theme**: Red-tinted dark mode to preserve night vision
-- **Brightness Control**: Automatic and manual brightness adjustment
-- **High Contrast**: Clear visibility in low-light conditions
-- **Minimal Blue Light**: Reduced blue light emission for comfortable night use
-
-#### **Progressive Disclosure**
-- **Layered Information**: Complex data presented in digestible chunks
-- **Contextual Actions**: Relevant actions appear when needed
-- **Smart Defaults**: Intelligent default settings based on user behavior
-- **Guided Workflows**: Step-by-step processes for complex tasks
-
-#### **Performance Optimization**
-- **Lazy Loading**: Data loaded on-demand to maintain responsiveness
-- **Background Processing**: Heavy calculations performed in background threads
-- **Caching Strategy**: Intelligent caching of frequently accessed data
-- **Offline Capability**: Core functionality available without internet connection
-
-### **🔧 Technical Implementation Details**
-
-#### **State Management** (`utils/app_state.py`)
-- **Centralized State**: Single source of truth for app-wide data
-- **Reactive Updates**: Automatic UI updates when data changes
-- **Persistence**: State saved across app sessions
-- **Thread Safety**: Safe concurrent access from multiple screens
-
-#### **Location Services** (`utils/location_manager.py`)
-- **GPS Integration**: Automatic location detection with user permission
-- **Manual Entry**: Coordinate input with validation
-- **Location Profiles**: Save and manage multiple observing sites
-- **Timezone Handling**: Automatic timezone detection and conversion
-
-#### **Smart Recommendations** (`utils/smart_scopes.py`)
-- **Equipment Matching**: Telescope recommendations based on targets
-- **FOV Optimization**: Automatic field-of-view calculations
-- **Imaging Suggestions**: Exposure and filter recommendations
-- **Performance Metrics**: Equipment comparison and scoring
-
-#### **Advanced Filtering** (`utils/advanced_filter.py`)
-- **Multi-Criteria Filtering**: Complex filter combinations
-- **Real-Time Updates**: Filters applied as user types
-- **Saved Filters**: Store and recall common filter sets
-- **Performance Optimization**: Efficient filtering algorithms
-
-#### **Mobile Plotting** (`utils/plotting.py`)
-- **Touch-Optimized Charts**: Interactive plots designed for mobile
-- **Gesture Navigation**: Pinch, zoom, and pan support
-- **Responsive Design**: Charts adapt to screen size and orientation
-- **Export Capabilities**: Save charts as images or PDFs
-
-#### **Custom Widgets** (`widgets/plot_widget.py`)
-- **Astronomical Charts**: Specialized plotting widgets for sky data
-- **Interactive Elements**: Touch-responsive chart components
-- **Performance Optimized**: Efficient rendering for mobile devices
-- **Customizable Themes**: Support for day/night modes
-
-## Integration with AstroScope Engine
-
-The mobile app seamlessly integrates with the existing astropy modules:
-
-- **astronomy/**: Core astronomical calculations
-- **analysis/**: Target scoring and optimization
-- **catalogs/**: Object catalog management
-- **models/**: Data models and scheduling strategies
-- **config/**: Configuration management
-- **utilities/**: Helper functions
-- **visualization/**: Data visualization
-
-## Configuration
-
-The app uses the same configuration system as the desktop version:
-
-- Location profiles from `config.json`
-- Telescope configurations
-- Scheduling preferences
-- Imaging parameters
-
-## Usage
-
-1. **Set Location**: Configure your observing location in Settings
-2. **Choose Strategy**: Select a scheduling strategy that fits your goals
-3. **Browse Targets**: View tonight's optimized target list
-4. **Plan Session**: Add targets to your observation plan
-5. **Mosaic Planning**: Use the mosaic planner for large objects
-
-## Supported Platforms
-
-- **Android**: API 21+ (Android 5.0+)
-- **iOS**: iOS 10.0+
-- **Desktop**: Windows, macOS, Linux
-
-## Dependencies
-
-- Kivy 2.1.0+ (UI framework)
-- NumPy (numerical calculations)
-- Matplotlib (plotting and visualization)
-- PyTZ (timezone handling)
-- Pandas (data manipulation)
-- Pillow (image processing)
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test on target platforms
-5. Submit a pull request
-
-## License
-
-This project is part of the AstroScope suite and follows the same licensing terms.
-
-## Support
-
-For support, bug reports, or feature requests, please use the GitHub issue tracker or contact the development team.
+Read the [balcony measurement guide](../documentation/BALCONY.md), [photo instructions](../documentation/PHOTO.md), [optics table and sources](../documentation/INSTRUMENTS.md) and [imaging guide](../documentation/IMAGING.md) for details.

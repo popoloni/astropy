@@ -7,6 +7,8 @@ import json
 import math
 import os
 from models import CelestialObject
+from .combined_catalog import favorite_identifiers, with_builtin_catalog
+from .object_utils import catalog_identifiers, enrich_object_name
 
 
 def load_json_catalogs():
@@ -75,13 +77,13 @@ def calculate_fov_basic(obj):
     if 'ellipse' in obj and obj['ellipse']:
         ellipse = obj['ellipse']
         if 'a' in ellipse and 'b' in ellipse:
-            # Convert from degrees to arcminutes (full axis)
-            a_arcmin = ellipse['a'] * 2 * 60
-            b_arcmin = ellipse['b'] * 2 * 60
-            return f"{a_arcmin:.1f}'x{b_arcmin:.1f}'"
+            # The bundled SIMBAD axes are full diameters in degrees.
+            return f"{ellipse['a'] * 60:.3f}'x{ellipse['b'] * 60:.3f}'"
     
     # Fallback: try to infer from object type and magnitude
-    mag = obj.get('magnitude', 10)
+    mag = obj.get('magnitude')
+    if mag is None:
+        mag = 10  # Size heuristic only, not a catalog magnitude.
     category = obj.get('category', '').lower()
     
     # Improved category-based estimation
@@ -173,35 +175,11 @@ def map_json_category_to_csv_type(category):
 
 
 def calculate_ideal_date_from_ra(ra_deg):
-    """Calculate optimal viewing date from RA (rough approximation)"""
-    # RA 0° is best viewed around September 22 (day 265)
-    # RA 180° is best viewed around March 21 (day 80)  
-    # Linear interpolation for simplicity
-    
-    # Normalize RA to 0-360 range
-    ra_norm = ra_deg % 360
-    
-    # Calculate day of year when object transits at midnight
-    # RA advances ~1° per day, starting from Sept 22
-    base_day = 265  # Sept 22
-    day_offset = ra_norm  # Rough approximation
-    
-    optimal_day = (base_day + day_offset) % 365
-    
-    # Convert to month-day format
-    months = [
-        ("Jan", 31), ("Feb", 28), ("Mar", 31), ("Apr", 30),
-        ("May", 31), ("Jun", 30), ("Jul", 31), ("Aug", 31),
-        ("Sep", 30), ("Oct", 31), ("Nov", 30), ("Dec", 31)
-    ]
-    
-    day_count = optimal_day
-    for month, days in months:
-        if day_count <= days:
-            return f"{int(day_count):02d}-{month}"
-        day_count -= days
-    
-    return "01-Jan"  # Fallback
+    """Approximate midnight transit season. Only used as a catalog hint."""
+    from datetime import date, timedelta
+    day = date(2001, 9, 22) + timedelta(days=round((ra_deg % 360)*365.2422/360))
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    return f"{day.day:02d}-{months[day.month - 1]}"
 
 
 def build_enhanced_name(obj, simbad_data=None):
@@ -213,25 +191,25 @@ def build_enhanced_name(obj, simbad_data=None):
     if primary_id:
         name_parts.append(primary_id)
     
-    # Add NGC/IC number if available and not already in ID
-    ngc_id = obj.get('idNgc', '')
-    if ngc_id and ngc_id not in primary_id:
-        if ngc_id.isdigit():
-            name_parts.append(f"NGC {ngc_id}")
-        else:
-            name_parts.append(ngc_id)
-    
-    # Add common name from SIMBAD data if available
-    if simbad_data:
-        for simbad_obj in simbad_data:
-            # Try to match by catalog ID or coordinates
-            if ('catalogId' in simbad_obj and 
-                simbad_obj.get('catalogId', '').lower() == primary_id.lower()):
-                common_name = simbad_obj.get('commonName', '')
-                if common_name and common_name not in ' / '.join(name_parts):
-                    name_parts.append(common_name)
-                break
-    
+    # Include alternate identifiers (e.g. NGC1909 and IC 2118), so the
+    # built-in list cannot add the same target under a different designation.
+    for field, prefix in (("idNgc", "NGC"), ("idIc", "IC"), ("idMessier", "M")):
+        number = obj.get(field)
+        if number and "/" not in str(number):
+            alias = f"{prefix} {number}"
+            if alias.casefold().replace(" ", "") != primary_id.casefold().replace(" ", ""):
+                name_parts.append(alias)
+
+    # merge_object_data already resolved the SIMBAD name. Avoid scanning the
+    # entire secondary catalog again for every target on the phone.
+    common = obj.get("commonName")
+    if not common and simbad_data:
+        common = next((entry.get("commonName") for entry in simbad_data
+                       if entry.get("catalogId", "").lower() == primary_id.lower()), None)
+    if common and common.lower().replace(" ", "") not in {
+            part.lower().replace(" ", "") for part in name_parts}:
+        name_parts.append(common)
+
     # Join with ' / ' separator (matching CSV format)
     if len(name_parts) > 1:
         return ' / '.join(name_parts)
@@ -244,8 +222,9 @@ def build_enhanced_name(obj, simbad_data=None):
 def convert_json_coordinates(ra_deg, dec_deg):
     """Convert JSON decimal degrees to format expected by CelestialObject"""
     # CelestialObject expects RA in hours, Dec in degrees
-    ra_hours = ra_deg / 15.0
-    return ra_hours, dec_deg
+    if not (0 <= ra_deg <= 360 and -90 <= dec_deg <= 90):
+        raise ValueError(f"Invalid catalog position {ra_deg!r}, {dec_deg!r}")
+    return (ra_deg % 360) / 15.0, dec_deg
 
 
 def merge_object_data(objects_json, simbad_json):
@@ -303,14 +282,15 @@ def merge_object_data(objects_json, simbad_json):
                 'id': simbad_obj.get('catalogId', simbad_obj.get('commonName', 'Unknown')),
                 'ra': simbad_obj['ra'],
                 'de': simbad_obj['de'],
-                'magnitude': simbad_obj.get('magnitude', 10.0),
+                'magnitude': simbad_obj.get('magnitude'),
                 'category': simbad_obj.get('category', 'other'),
                 'ellipse': simbad_obj.get('ellipse'),
                 'commonName': simbad_obj.get('commonName')
             }
             
-            if 'idNgc' in simbad_obj:
-                converted_obj['idNgc'] = simbad_obj['idNgc']
+            for field in ("idNgc", "idIc", "idMessier"):
+                if field in simbad_obj:
+                    converted_obj[field] = simbad_obj[field]
             
             merged_objects.append(converted_obj)
     
@@ -319,7 +299,7 @@ def merge_object_data(objects_json, simbad_json):
 
 def get_objects_from_json():
     """Get objects from JSON catalogs in same format as CSV catalog"""
-    from config import MIN_TOTAL_AREA
+    from config.settings import MIN_TOTAL_AREA
     
     # Load all JSON catalogs
     catalogs = load_json_catalogs()
@@ -337,20 +317,20 @@ def get_objects_from_json():
     except ImportError:
         nebula_boundaries = None
     
+    favorites = favorite_identifiers()
     json_objects = []
     skipped_count = 0
     
     # Convert MIN_TOTAL_AREA from square arcminutes to square degrees
-    # MIN_TOTAL_AREA appears to be in square arcminutes, convert to square degrees
     min_area_deg2 = MIN_TOTAL_AREA / 3600.0  # 1 degree = 60 arcmin, so 1 deg² = 3600 arcmin²
     
     for obj in merged_objects:
         try:
             # Get coordinates
-            ra_deg = obj.get('ra', 0)
-            dec_deg = obj.get('de', 0)
+            ra_deg = obj.get('ra')
+            dec_deg = obj.get('de')
             
-            if ra_deg == 0 and dec_deg == 0:
+            if ra_deg is None or dec_deg is None:
                 skipped_count += 1
                 continue
             
@@ -362,14 +342,13 @@ def get_objects_from_json():
             
             # Get magnitude
             magnitude = obj.get('magnitude')
-            if magnitude is None:
-                magnitude = 10.0
             
             # Build enhanced name
-            name = build_enhanced_name(obj, simbad_data)
+            name = enrich_object_name(build_enhanced_name(obj))
             
             # Create CelestialObject
-            celestial_obj = CelestialObject(name, ra_hours, dec_deg, fov, magnitude)
+            celestial_obj = CelestialObject(name, ra_hours, dec_deg, fov, magnitude,
+                                            get_object_type_from_json(obj.get('category')))
             
             # Add additional attributes for compatibility
             celestial_obj.json_category = obj.get('category', 'other')
@@ -390,9 +369,9 @@ def get_objects_from_json():
             if comments:
                 celestial_obj.comments = '. '.join(comments)
             
-            # Only add objects that meet the area threshold (converted to degrees²)
-            # Also be more lenient for JSON catalog initially
-            if celestial_obj.total_area >= min_area_deg2 or not fov or celestial_obj.total_area >= 0.01:  # 0.01 deg² = 36 arcmin²
+            # Keep source coordinates for favorites even below the area floor.
+            if (not fov or celestial_obj.total_area >= min_area_deg2
+                    or favorites and not favorites.isdisjoint(catalog_identifiers(name))):
                 json_objects.append(celestial_obj)
             else:
                 skipped_count += 1
@@ -402,7 +381,8 @@ def get_objects_from_json():
             skipped_count += 1
             continue
     
-    print(f"JSON catalog: {len(json_objects)} objects loaded, {skipped_count} skipped")
+    json_objects = with_builtin_catalog(json_objects, bool(merged_objects))
+    print(f"Planner catalog: {len(json_objects)} targets, {skipped_count} JSON rows filtered out")
     print(f"Area threshold: {MIN_TOTAL_AREA} arcmin² = {min_area_deg2:.4f} deg²")
     return json_objects
 
@@ -417,7 +397,7 @@ def get_object_type_from_json(category):
     if 'nebula' in category:
         if 'emission' in category:
             return 'emission_nebula'
-        elif 'reflection' in category:
+        elif 'reflection' in category or 'reflexion' in category:
             return 'reflection_nebula' 
         elif 'planetary' in category:
             return 'planetary_nebula'
@@ -454,7 +434,7 @@ def get_objects_from_json_by_type():
     json_objects = get_objects_from_json()
     
     for obj in json_objects:
-        obj_type = get_object_type_from_json(obj.json_category)
+        obj_type = get_object_type_from_json(getattr(obj, "json_category", obj.object_type))
         objects_by_type[obj_type].append(obj)
     
     return objects_by_type 

@@ -5,8 +5,8 @@ This module provides enhanced precision implementations of astronomical calculat
 with configurable precision modes and graceful fallback to standard implementations.
 
 Key Features:
-- VSOP87 simplified theory for high-precision sun positions (60x improvement)
-- ELP2000 simplified lunar theory for moon calculations (5-10x improvement)
+- Solar coordinates and configurable twilight
+- Lunar coordinates and phase using a truncated periodic series
 - Bennett's atmospheric refraction formula with weather corrections
 - Enhanced Local Sidereal Time with higher-order terms
 - Topocentric parallax corrections for nearby objects

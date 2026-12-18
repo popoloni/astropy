@@ -12,4 +12,5 @@ class SchedulingStrategy(Enum):
     OPTIMAL_SNR = "optimal_snr"           # Best imaging conditions
     MINIMAL_MOSAIC = "minimal_mosaic"     # Fewer panels needed
     DIFFICULTY_BALANCED = "difficulty_balanced"  # Mix of easy and challenging
-    MOSAIC_GROUPS = "mosaic_groups"       # Prioritize mosaic groups over individual objects 
+    MOSAIC_GROUPS = "mosaic_groups"       # Prioritize mosaic groups over individual objects
+    BEST_IMAGING_WINDOW = "best_imaging_window"  # Full-field opportunity, conditions and progress

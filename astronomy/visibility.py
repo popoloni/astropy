@@ -3,24 +3,17 @@ Object visibility and imaging calculations for astronomical observations.
 """
 
 import math
-import re
 import os
 from datetime import timedelta
-from .celestial import calculate_altaz, calculate_sun_position
-from .time_utils import utc_to_local
+from .celestial import TWILIGHT_ALTITUDES, calculate_altaz, calculate_sun_position
+from .time_utils import as_utc
 
 
 def get_twilight_angle():
     """Get twilight angle from configuration"""
     from config.settings import TWILIGHT_TYPE
     
-    twilight_angles = {
-        'civil': -6.0,
-        'nautical': -12.0,
-        'astronomical': -18.0
-    }
-    
-    return twilight_angles.get(TWILIGHT_TYPE, -18.0)
+    return TWILIGHT_ALTITUDES[TWILIGHT_TYPE]
 
 
 def is_visible(alt, az, use_margins=True):
@@ -28,100 +21,209 @@ def is_visible(alt, az, use_margins=True):
     # Import here to avoid circular imports during refactoring
     from config.settings import MIN_ALT, MAX_ALT, MIN_AZ, MAX_AZ
 
+    from config import settings
+    balcony = getattr(settings, 'BALCONY', None)
+    if balcony is not None:
+        return balcony.classify(alt, az)[0] == 'clear'
+
     margin = 5 if use_margins else 0
     alt_ok = (MIN_ALT - margin) <= alt <= (MAX_ALT + margin)
 
-    # Handle wrap-around azimuth window (e.g. 315° NW to 45° NE crossing North)
-    min_az = MIN_AZ - margin
-    max_az = MAX_AZ + margin
-    if MIN_AZ > MAX_AZ:
-        az_ok = az >= min_az or az <= max_az
-    else:
-        az_ok = min_az <= az <= max_az
-
-    return alt_ok and az_ok
+    # Extend both ends on the circle, including near-north margins on a
+    # non-wrapping window. A 0–360 window must still cover the whole sky.
+    span = MAX_AZ - MIN_AZ
+    if span < 0:
+        span += 360
+    return alt_ok and (az - MIN_AZ + margin) % 360 <= span + 2 * margin
 
 
-def find_visibility_window(obj, start_time, end_time, use_margins=True):
-    """Find visibility window for an object, considering sun position"""
-    current_time = start_time
-    visibility_periods = []
-    start_visible = None
-    last_visible = False
-    
-    # Use 1-minute intervals for better precision, matching trajectory plotting
-    interval = timedelta(minutes=1)
-    
-    while current_time <= end_time:
-        # Check object's position
-        alt, az = calculate_altaz(obj, current_time)
-        
-        # Check sun's position
-        sun_alt, _ = calculate_sun_position(current_time)
-        
-        # Object is visible if:
-        # 1. It's within visibility limits
-        # 2. The sun is below the twilight threshold
-        is_currently_visible = is_visible(alt, az, use_margins) and sun_alt < get_twilight_angle()
-        
-        # Object becomes visible
-        if is_currently_visible and not last_visible:
-            start_visible = current_time
-        # Object becomes invisible
-        elif not is_currently_visible and last_visible and start_visible is not None:
-            visibility_periods.append((start_visible, current_time))
-            start_visible = None
-            
-        last_visible = is_currently_visible
-        current_time += interval
-    
-    # If object is still visible at the end, add the final period
-    if start_visible is not None and last_visible:
-        visibility_periods.append((start_visible, end_time))
-    
-    return visibility_periods
+def _instant(dt):
+    return as_utc(dt) if dt.tzinfo else dt
+
+
+def _visibility_key(obj, start, end, margins):
+    from config import settings
+
+    site = settings.OBSERVER
+    return (
+        _instant(start),
+        _instant(end),
+        margins,
+        site.lat,
+        site.lon,
+        site.elevation,
+        settings.TWILIGHT_TYPE,
+        settings.MIN_ALT,
+        settings.MAX_ALT,
+        settings.MIN_AZ,
+        settings.MAX_AZ,
+        getattr(obj, 'ra', None),
+        getattr(obj, 'dec', None),
+        getattr(obj, 'name', ''),
+        getattr(settings, 'BALCONY', None),
+        settings.SCOPE_FOV_WIDTH,
+        settings.SCOPE_FOV_HEIGHT,
+        settings.MOSAIC_ENABLED,
+        settings.MOSAIC_FOV_WIDTH,
+        settings.MOSAIC_FOV_HEIGHT,
+        getattr(obj, 'fov', None),
+    )
+
+
+def _scan_balcony(obj, a, b, balcony, fov, sunlight=None):
+    """Refine irregular mask crossings inside a single half-open interval.
+
+    Use absolute time throughout. Between minute samples near a notch or
+    exclusion, look for a short interruption even if both endpoints pass.
+    """
+    start, end = _instant(a), _instant(b)
+    if start >= end:
+        return []
+
+    def local(t):
+        return t.astimezone(a.tzinfo) if a.tzinfo else t
+
+    def test(t, aligned=False):
+        if sunlight and sunlight(t, aligned):
+            return False, False
+        state, reason, edge = balcony.sample(*calculate_altaz(obj, t), fov)
+        return state == 'clear', edge
+
+    periods = []
+    t = start
+    clear, near = test(t, True)
+    opened = t if clear else None
+    last = end - timedelta(microseconds=1)
+    while t < last:
+        nxt = min(t + _MINUTE, last)
+        state, edge = test(nxt, nxt < last)
+        n = 8 if (edge or near) and (clear or state) else 1
+        left = t
+        for i in range(1, n + 1):
+            right = nxt if i == n else t + (nxt - t) * i / n
+            step = state if i == n else test(right)[0]
+            if step != clear:
+                lo, hi = left, right
+                while hi - lo > _CROSSING_PRECISION:
+                    mid = lo + (hi - lo) / 2
+                    if test(mid)[0] == step:
+                        hi = mid
+                    else:
+                        lo = mid
+                if step:
+                    opened = hi
+                elif opened < lo:
+                    # Only include time up to the last verified clear frame.
+                    periods.append((local(opened), local(lo)))
+                clear = step
+            left = right
+        t, near = nxt, edge
+    if clear:
+        periods.append((local(opened), local(end)))
+    return periods
+
+
+def clip_balcony_periods(obj, periods, fov):
+    """Clip the common windows to the complete multi-panel camera envelope."""
+    from config import settings
+
+    balcony = getattr(settings, 'BALCONY', None)
+    if balcony is None:
+        return periods
+    return [window for a, b in periods for window in _scan_balcony(obj, a, b, balcony, fov)]
+
+
+def exit_reason(obj, end, balcony, fov, default='Dawn'):
+    # Conservative endpoints precede the obstruction by at most 125 ms.
+    instant = _instant(end) + _CROSSING_PRECISION
+    return balcony.classify(*calculate_altaz(obj, instant), fov)[1] or default
+
+
+def find_visibility_window(obj, start_time, end_time, use_margins=True, *, _dark_times=None):
+    """Return disjoint half-open periods in the input zone, refining bracketed crossings.
+
+    Work on a UTC time line. A local wall clock can skip or repeat an hour.
+    For legacy naive inputs keep the original naive UTC convention.
+    """
+    start, end = _instant(start_time), _instant(end_time)
+    if start >= end:
+        return []
+
+    def local(t):
+        return t.astimezone(start_time.tzinfo) if start_time.tzinfo else t
+
+    if getattr(obj, 'is_mosaic_group', False):
+        # The centre may be visible even when one member is outside the field.
+        clipped = []
+        for a, b in obj.overlap_periods:
+            lo, hi = max(start, _instant(a)), min(end, _instant(b))
+            if lo < hi:
+                clipped.append((local(lo), local(hi)))
+        return clipped
+
+    if getattr(obj, '_visibility_key', None) == _visibility_key(
+        obj, start_time, end_time, use_margins
+    ):
+        return [(local(_instant(a)), local(_instant(b))) for a, b in obj.visibility_periods]
+
+    twilight = get_twilight_angle()
+    from config import settings
+    balcony = getattr(settings, 'BALCONY', None)
+    if balcony is not None:
+        def daylight(t, aligned):
+            if aligned and _dark_times is not None:
+                return t not in _dark_times
+            return calculate_sun_position(t)[0] >= twilight
+        return _scan_balcony(obj, start_time, end_time, balcony,
+                             imaging_field(getattr(obj,'fov',None)), daylight)
+
+    def test(t, sampled=False):
+        dark = (t in _dark_times if sampled and _dark_times is not None
+                else calculate_sun_position(t)[0] < twilight)
+        return dark and is_visible(*calculate_altaz(obj, t), use_margins=use_margins)
+
+    periods = []
+    opened = start if test(start, True) else None
+    t = start
+    # Include the partial minute immediately before dawn. The supplied
+    # interval is half-open, so "end" itself is not a visibility sample.
+    last = end - timedelta(microseconds=1)
+    while t < last:
+        nxt = min(t + _MINUTE, last)
+        state = test(nxt, nxt < last)
+        if state != (opened is not None):
+            lo, hi = t, nxt
+            while hi - lo > timedelta(milliseconds=125):
+                mid = lo + (hi - lo) / 2
+                if test(mid) == state:
+                    hi = mid
+                else:
+                    lo = mid
+            if state:
+                opened = hi
+            else:
+                periods.append((local(opened), local(hi)))
+                opened = None
+        t = nxt
+    if opened is not None:
+        periods.append((local(opened), local(end)))
+    return periods
+
+
+_MINUTE = timedelta(minutes=1)
+_CROSSING_PRECISION = timedelta(milliseconds=125)
 
 
 def calculate_visibility_duration(visibility_periods):
-    """Calculate total visibility duration in hours"""
-    total_seconds = sum(
-        (end - start).total_seconds() 
-        for start, end in visibility_periods
-    )
-    return total_seconds / 3600
+    """Elapsed hours, independent of DST or the time zone implementation."""
+    return sum((_instant(b) - _instant(a)).total_seconds()
+               for a, b in visibility_periods) / 3600
 
 
 def find_sunset_sunrise(date):
-    """Find sunset and sunrise times"""
-    # Import here to avoid circular imports during refactoring
-    from astronomy.time_utils import get_local_timezone, local_to_utc
-    from config.settings import SEARCH_INTERVAL_MINUTES
-    
-    milan_tz = get_local_timezone()
-    
-    if date.tzinfo is not None:
-        date = date.replace(tzinfo=None)
-    
-    # Break replace() into multiple calls to avoid argument limit issues
-    noon = date.replace(hour=12, minute=0)
-    noon = noon.replace(second=0, microsecond=0)
-    noon = milan_tz.localize(noon)
-    noon_utc = local_to_utc(noon)
-    
-    current_time = noon_utc
-    alt, _ = calculate_sun_position(current_time)
-    
-    while alt > 0:
-        current_time += timedelta(minutes=SEARCH_INTERVAL_MINUTES)
-        alt, _ = calculate_sun_position(current_time)
-    sunset = current_time
-    
-    while alt <= 0:
-        current_time += timedelta(minutes=SEARCH_INTERVAL_MINUTES)
-        alt, _ = calculate_sun_position(current_time)
-    sunrise = current_time
-    
-    return utc_to_local(sunset), utc_to_local(sunrise)
+    """Approximate apparent sunset and sunrise including refraction and solar radius."""
+    from .celestial import solar_night
+    return solar_night(date, -0.833)
 
 
 def find_best_objects(visibility_periods, max_overlapping=None):
@@ -152,73 +254,161 @@ def find_best_objects(visibility_periods, max_overlapping=None):
     return selected_objects
 
 
+def _round_up_count(value):
+    """Round up without adding a panel or frame for floating-point noise."""
+    nearest = round(value)
+    if math.isclose(value, nearest, rel_tol=2e-15, abs_tol=1e-12):
+        return nearest
+    return math.ceil(value)
+
+
+def panel_plan(obj_fov):
+    """Plan a centred, axis-aligned field. All dimensions are in degrees.
+
+    required* describes the full target, even if the mount cannot acquire it.
+    columns, rows, panels and field describe the actual exposure budget and
+    conservative balcony clearance. Overlap is a minimum fraction per axis.
+    """
+    from config import settings
+    from .coordinates import parse_fov_dimensions
+
+    imaging = getattr(settings, 'IMAGING', None) or {}
+    scope = imaging.get('instrument', {})
+    native = [settings.SCOPE_FOV_WIDTH, settings.SCOPE_FOV_HEIGHT]
+    limits = [settings.MOSAIC_FOV_WIDTH, settings.MOSAIC_FOV_HEIGHT]
+    # DWARFLAB Astro Mosaic uses two views for a span above 1× and up to
+    # 1.8× on either axis. Thus even the widest pair shares 20% of a field.
+    dwarf = scope.get('scope_type') == 'dwarflab' and scope.get('has_mosaic_mode')
+    overlap = .2 if dwarf else .1
+    fields = parse_fov_dimensions(obj_fov)
+    if not fields or len(fields) != obj_fov.count(',') + 1:
+        # A missing dimension or a partially parsed list cannot establish fit.
+        return dict(columns=1, rows=1, panels=1, field=native, target=None,
+                    requiredColumns=None, requiredRows=None, requiredPanels=None,
+                    overlap=overlap, crop='', known=False,
+                    note='Size unknown. One native field assumed. Check framing.')
+
+    def count(size, span):
+        # The first tile covers a full field. Each additional tile only
+        # contributes the part beyond the previous one.
+        return 1 + _round_up_count(max(0, size - span) / (span * (1 - overlap)))
+
+    grids = [(count(w, native[0]), count(h, native[1])) for w, h in fields]
+    required = sum(c * r for c, r in grids)
+    single = len(fields) == 1
+    crop = ''
+    if imaging and not single:
+        crop = 'Multiple fields without pointing offsets'
+    elif imaging and required > 1:
+        if scope.get('mosaic_requires_eq') and imaging.get('mount') != 'eq':
+            crop = 'Mosaic requires EQ'
+        elif not settings.MOSAIC_ENABLED or not scope.get('has_mosaic_mode', False):
+            crop = 'Mosaic mode unavailable'
+        elif any(size > limit + 1e-12 for size, limit in zip(fields[0], limits)):
+            crop = 'Larger than the configured mosaic'
+
+    columns, rows = grids[0] if single else (None, None)
+    if crop:
+        columns, rows = 1, 1
+    panels = 1 if crop else required
+    field = native[:]
+    note = ''
+    if panels > 1:
+        # Where the preset is narrower than the regular grid, panels overlap
+        # more. Never reject a balcony window based on a sweep beyond the preset.
+        for axis in (0, 1):
+            steps = max(grid[axis] for grid in grids) - 1
+            span = native[axis] * (1 + steps * (1 - overlap))
+            field[axis] = min(span, limits[axis]) if imaging else span
+        if scope.get('scope_type') == 'vaonis':
+            note = 'CovalENS scans continuously. The grid estimates equivalent panel time.'
+        elif scope.get('scope_type') == 'zwo':
+            note = 'Star Framing uses automatic capture. The grid estimates equivalent panel time.'
+    return dict(columns=columns, rows=rows, panels=panels, field=field,
+                target=list(fields[0]) if single else None,
+                requiredColumns=grids[0][0] if single else None,
+                requiredRows=grids[0][1] if single else None,
+                requiredPanels=required, overlap=overlap, crop=crop, known=True, note=note)
+
+
 def calculate_required_panels(obj_fov):
-    """Calculate number of panels needed to cover object"""
-    # Import here to avoid circular imports during refactoring
-    from config.settings import SCOPE_FOV_WIDTH, SCOPE_FOV_HEIGHT
-    
-    if not obj_fov:
-        return 1
-        
-    # Parse object FOV
-    match = re.match(r'([\d.]+)(?:°|\')?x([\d.]+)(?:°|\')?', obj_fov)
-    if not match:
-        return 1
-        
-    width = float(match.group(1))
-    height = float(match.group(2))
-    
-    # Convert to degrees if in arcminutes
-    if "'" in obj_fov:
-        width = width / 60
-        height = height / 60
-    
-    # Calculate panels needed in each dimension (with 10% overlap)
-    panels_width = math.ceil(width / (SCOPE_FOV_WIDTH * 0.9))
-    panels_height = math.ceil(height / (SCOPE_FOV_HEIGHT * 0.9))
-    
-    return panels_width * panels_height
+    """Geometric full-target count, falling back to one if size is unknown."""
+    return panel_plan(obj_fov)['requiredPanels'] or 1
+
+
+def mosaic_restriction(obj_fov):
+    """Explain a native crop, or return an empty string if no crop is planned."""
+    return panel_plan(obj_fov)['crop']
+
+
+def imaging_field(obj_fov):
+    """Full sensor envelope in degrees, centred on the aiming point."""
+    return tuple(panel_plan(obj_fov)['field'])
+
+
+def optical_time_factor():
+    """Relative time to collect the same photons per pixel on a uniform sky.
+
+    In the small-angle limit, pixel solid angle scales with (pitch / focal
+    length)^2 and collecting area with aperture^2. The reference has f/5
+    optics and 2.9 µm pixels. Transmission, quantum efficiency, read noise,
+    point-source PSFs, filters and processing differ, so this is a planning
+    adjustment for extended objects, not a calibrated exposure prediction.
+    """
+    from config import settings
+    scope = (getattr(settings, 'IMAGING', None) or {}).get('instrument', {})
+    return ((scope.get('focal_ratio', 5) / 5) * (2.9 / scope.get('pixel_size_um', 2.9))) ** 2
+
+
+def estimated_seconds_per_panel(magnitude, bortle_index):
+    """Unrounded estimate so previously accepted integration is credited first."""
+    # Reference exposure of one hour per panel at magnitude 10 and Bortle 4.
+    magnitude_factor = 2 ** ((magnitude - 10) / 2.5)
+    bortle_factor = (bortle_index / 4) ** 2
+    return 3600 * magnitude_factor * bortle_factor * optical_time_factor()
 
 
 def calculate_required_exposure(magnitude, bortle_index, obj_fov, single_exposure=None):
+    """Return estimated integration hours, total whole frames and panel count.
+
+    Without coordinates or time, use a continuum source at zenith in a
+    moonless sky. Night plans use the full sampled model in analysis.imaging.
+    The original centre-only comparison mode retains its reference formula.
     """
-    Calculate required total exposure time based on magnitude, sky conditions, and object size.
-    Returns total exposure time in hours and number of frames needed.
-    """
-    # Import here to avoid circular imports during refactoring
     from config.settings import SINGLE_EXPOSURE
-    
+
     if single_exposure is None:
         single_exposure = SINGLE_EXPOSURE
-    
-    # Base exposure time (in hours) for mag 10 object in Bortle 4
-    base_exposure = 1.0
-    
-    # Adjust for magnitude (exponential relationship)
-    magnitude_factor = 2 ** ((magnitude - 10) / 2.5)
-    
-    # Adjust for Bortle index (linear relationship)
-    bortle_factor = (bortle_index / 4) ** 2
-    
-    # Calculate base total exposure time in hours
-    base_total_exposure = base_exposure * magnitude_factor * bortle_factor
-    
-    # Calculate number of panels needed
-    panels = calculate_required_panels(obj_fov)
-    
-    # Adjust total exposure time for panels
-    total_exposure = base_total_exposure * panels
-    
-    # Calculate number of subframes needed
-    subframes = math.ceil((total_exposure * 3600) / single_exposure)
-    
-    return total_exposure, subframes, panels
+    if not math.isfinite(single_exposure) or single_exposure <= 0:
+        raise ValueError("Frame duration must be positive and finite")
+
+    from config import settings
+    active = settings.IMAGING or {}
+    if 'exposure' in active:
+        from config.exposure import ZENITH
+        from types import SimpleNamespace
+        from .exposure import estimate
+        prefs = active['exposure']
+        if bortle_index != prefs['bortle']:
+            if bortle_index not in range(1,10):
+                raise ValueError('Choose Bortle 1 to 9.')
+            prefs = dict(prefs, sqm=ZENITH[int(bortle_index)-1])
+        source = SimpleNamespace(name='', magnitude=magnitude, fov=obj_fov)
+        seconds_per_panel = estimate(source,dict(active,exposure=prefs),single_exposure)[0]['raw']
+    else:
+        seconds_per_panel = estimated_seconds_per_panel(magnitude, bortle_index)
+    frames_per_panel = max(1, _round_up_count(seconds_per_panel / single_exposure))
+    panels = 1 if mosaic_restriction(obj_fov) else calculate_required_panels(obj_fov)
+    frames = frames_per_panel * panels
+    return frames * single_exposure / 3600, frames, panels
 
 
 def is_object_imageable(obj, visibility_duration, bortle_index):
     """
     Determine if object can be imaged successfully given conditions.
     """
+    if getattr(obj, 'imaging', {}).get('exposure'):
+        return visibility_duration*3600 >= obj.imaging['remaining']
     if not hasattr(obj, 'magnitude') or obj.magnitude is None:
         return False
         
@@ -235,65 +425,67 @@ def filter_visible_objects(objects, start_time, end_time, exclude_insufficient=N
         VISIBILITY_LIST_THRESHOLD_HOURS,
         BORTLE_INDEX,
     )
-    
+
     if exclude_insufficient is None:
         exclude_insufficient = EXCLUDE_INSUFFICIENT_TIME
-    
-    # Check for environment variable override from run_mosaic_plots.py
-    # When FORCE_MULTI_NIGHT_MODE is true, include insufficient time objects (exclude_insufficient = False)
+
+    # Keep compatibility with older wrapper scripts.
     if os.environ.get('FORCE_MULTI_NIGHT_MODE', '').lower() == 'true':
         exclude_insufficient = False
-    
+
     filtered_objects = []
     insufficient_objects = []
     
+    # Reuse the solar mask for every target. The schedule, reports and plots
+    # can also reuse the same windows without re-scanning the entire catalog.
+    dark_times = set()
+    t, end = _instant(start_time), _instant(end_time)
+    twilight = get_twilight_angle()
+    while t < end:
+        if calculate_sun_position(t)[0] < twilight:
+            dark_times.add(t)
+        t += _MINUTE
+
+    from config import settings
+
+    balcony = getattr(settings, 'BALCONY', None)
     for obj in objects:
-        periods = find_visibility_window(obj, start_time, end_time, use_margins=use_margins)
-        if periods:
-            duration = calculate_visibility_duration(periods)
+        obj.field_size = imaging_field(getattr(obj, 'fov', None))
+        periods = find_visibility_window(
+            obj, start_time, end_time, use_margins=use_margins, _dark_times=dark_times
+        )
+        obj.visibility_periods = periods
+        obj.exit_reasons = (
+            [exit_reason(obj, b, balcony, obj.field_size) for _, b in periods]
+            if balcony is not None
+            else []
+        )
+        obj._visibility_key = _visibility_key(obj, start_time, end_time, use_margins)
+        obj.visibility_hours = calculate_visibility_duration(periods)
+        obj.required_exposure = None
+        obj.sufficient_time = obj.is_multi_night_candidate = False
+        if not periods or obj.visibility_hours < VISIBILITY_LIST_THRESHOLD_HOURS:
+            continue
 
-            # Hard gate for visibility lists: skip any object below configured threshold.
-            if duration < VISIBILITY_LIST_THRESHOLD_HOURS:
-                continue
-
-            if hasattr(obj, 'magnitude') and obj.magnitude is not None:
-                # Calculate required exposure time and store it in the object
-                obj.required_exposure = calculate_required_exposure(
-                    obj.magnitude, BORTLE_INDEX, obj.fov)
-                
-                if duration >= MIN_VISIBILITY_HOURS:
-                    obj.sufficient_time = duration >= obj.required_exposure[0]
-                    if obj.sufficient_time or not exclude_insufficient:
-                        # Mark objects for multi-night visualization when they have insufficient time
-                        # but are included due to exclude_insufficient=False (multi-night mode)
-                        if not exclude_insufficient and not obj.sufficient_time:
-                            obj.is_multi_night_candidate = True
-                        else:
-                            obj.is_multi_night_candidate = False
-                        filtered_objects.append(obj)
-                    else:
-                        insufficient_objects.append(obj)
-                else:
-                    obj.sufficient_time = False
-                    if not exclude_insufficient:
-                        # Include objects with insufficient visibility time when multi-night mode enabled
-                        obj.is_multi_night_candidate = True
-                        filtered_objects.append(obj)
-                    else:
-                        insufficient_objects.append(obj)
+        required = MIN_VISIBILITY_HOURS
+        if 'exposure' in (settings.IMAGING or {}):
+            from analysis.imaging import exposure_budget, has_signal
+            if has_signal(obj):
+                goal, _, remaining, cycle = exposure_budget(obj)
+                obj.required_exposure = (goal/3600, round(goal/settings.SINGLE_EXPOSURE),
+                                         round(cycle/settings.SINGLE_EXPOSURE))
+                required = max(required, remaining/3600)
             else:
-                # Object without magnitude - assume visible if duration meets minimum
-                if duration >= MIN_VISIBILITY_HOURS:
-                    obj.sufficient_time = True
-                    obj.is_multi_night_candidate = False
-                    filtered_objects.append(obj)
-                else:
-                    obj.sufficient_time = False
-                    if not exclude_insufficient:
-                        # Include short-visibility objects in multi-night mode
-                        obj.is_multi_night_candidate = True
-                        filtered_objects.append(obj)
-                    else:
-                        insufficient_objects.append(obj)
-    
-    return filtered_objects, insufficient_objects 
+                required = math.inf
+        elif getattr(obj, 'magnitude', None) is not None:
+            obj.required_exposure = calculate_required_exposure(obj.magnitude, BORTLE_INDEX, obj.fov)
+            required = max(required, obj.required_exposure[0])
+
+        obj.sufficient_time = obj.visibility_hours >= required
+        obj.is_multi_night_candidate = not obj.sufficient_time and not exclude_insufficient
+        if obj.sufficient_time or not exclude_insufficient:
+            filtered_objects.append(obj)
+        else:
+            insufficient_objects.append(obj)
+
+    return filtered_objects, insufficient_objects

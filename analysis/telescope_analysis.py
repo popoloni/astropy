@@ -7,7 +7,8 @@ Shared between CLI scripts and mobile app
 import json
 import math
 from typing import Dict, List, Optional, Tuple, NamedTuple
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, field, fields
+from pathlib import Path
 from enum import Enum
 
 
@@ -56,8 +57,15 @@ class ScopeSpecifications:
     weight_kg: float = 0.0
     price_usd: int = 0
     min_exposure_sec: float = 0.1
-    max_exposure_sec: float = 600.0
+    max_exposure_sec: float = 10.0
     iso_range: Tuple[int, int] = (100, 25600)
+    resolution_px: Tuple[int, int] = (0, 0)
+    diagonal_fov_deg: float = 0.0
+    mounts: Tuple[str, ...] = ("altaz",)
+    mosaic_requires_eq: bool = False
+    exposure_limits: Dict[str, float] = field(default_factory=dict)
+    wide_angle: Optional[Dict] = None
+    default: bool = False
 
 
 class ExposureRecommendation(NamedTuple):
@@ -83,99 +91,39 @@ class QualityMetrics(NamedTuple):
     quality_class: str  # "Excellent", "Good", "Fair", "Poor"
 
 
+_CATALOG = Path(__file__).resolve().parents[1] / "scope_data.json"
+
+
 def get_telescope_database() -> Dict[str, ScopeSpecifications]:
-    """Get complete telescope database from JSON file"""
-    import os
-    
-    # Get the path to scope_data.json (relative to this module)
-    current_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    scope_data_path = os.path.join(current_dir, 'scope_data.json')
-    
-    try:
-        with open(scope_data_path, 'r') as f:
-            scope_data = json.load(f)
-    except FileNotFoundError:
-        print(f"Warning: scope_data.json not found at {scope_data_path}")
-        return {}
-    except json.JSONDecodeError as e:
-        print(f"Warning: Invalid JSON in scope_data.json: {e}")
-        return {}
-    
+    """Read the same imaging field, mount restrictions and optics as the app."""
+    scope_data = json.loads(_CATALOG.read_text(encoding="utf-8"))
     scopes = {}
-    for scope_id, data in scope_data.items():
-        try:
-            # Convert scope_type string to enum
-            scope_type_str = data.get('scope_type', 'vaonis').lower()
-            if scope_type_str == 'vaonis':
-                scope_type = ScopeType.VAONIS
-            elif scope_type_str == 'zwo':
-                scope_type = ScopeType.ZWO
-            elif scope_type_str == 'dwarflab':
-                scope_type = ScopeType.DWARFLAB
-            else:
-                scope_type = ScopeType.VAONIS  # Default fallback
-            
-            # Create ScopeSpecifications object
-            scopes[scope_id] = ScopeSpecifications(
-                name=data['name'],
-                manufacturer=data['manufacturer'],
-                scope_type=scope_type,
-                aperture_mm=data['aperture_mm'],
-                focal_length_mm=data['focal_length_mm'],
-                focal_ratio=data['focal_ratio'],
-                sensor_model=data['sensor_model'],
-                sensor_type=data['sensor_type'],
-                resolution_mp=data['resolution_mp'],
-                pixel_size_um=data['pixel_size_um'],
-                sensor_size_mm=tuple(data['sensor_size_mm']),
-                native_fov_deg=tuple(data['native_fov_deg']),
-                has_mosaic_mode=data.get('has_mosaic_mode', False),
-                mosaic_fov_deg=tuple(data.get('mosaic_fov_deg', [0, 0])),
-                weight_kg=data.get('weight_kg', 0),
-                price_usd=data.get('price_usd', 0)
-            )
-        except KeyError as e:
-            print(f"Warning: Missing required field {e} in scope {scope_id}")
-            continue
-        except Exception as e:
-            print(f"Warning: Error loading scope {scope_id}: {e}")
-            continue
-    
+    for scope_id, row in scope_data.items():
+        spec = {f.name: row[f.name] for f in fields(ScopeSpecifications) if f.name in row}
+        spec["scope_type"] = ScopeType(row["scope_type"].lower())
+        for key in ("resolution_px", "sensor_size_mm", "native_fov_deg", "mosaic_fov_deg",
+                    "mounts", "iso_range"):
+            if spec.get(key) is not None:
+                spec[key] = tuple(spec[key])
+        scopes[scope_id] = ScopeSpecifications(**spec)
     return scopes
 
 
 def get_default_telescope() -> Tuple[str, Optional[ScopeSpecifications]]:
-    """Get the default telescope from scope_data.json"""
-    import os
-    
-    # Get the path to scope_data.json (relative to this module)
-    current_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    scope_data_path = os.path.join(current_dir, 'scope_data.json')
-    
-    try:
-        with open(scope_data_path, 'r') as f:
-            scope_data = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        # Fallback to first scope in database if JSON fails
-        database = get_telescope_database()
-        if database:
-            first_id = next(iter(database.keys()))
-            return first_id, database[first_id]
-        return "vespera_passenger", None
-    
-    # Find the default scope
-    for scope_id, data in scope_data.items():
-        if data.get('default', False):
-            scope = get_telescope_by_id(scope_id)
-            return scope_id, scope
-    
-    # If no default is set, use the first scope
-    if scope_data:
-        first_id = next(iter(scope_data.keys()))
-        scope = get_telescope_by_id(first_id)
-        return first_id, scope
-    
-    return "vespera_passenger", None
+    """Use the first default, falling back only to a configured instrument."""
+    database = get_telescope_database()
+    default = next((k for k, s in database.items() if s.default), next(iter(database), ""))
+    return default, database.get(default)
+
+
+def _mount_for(scope, mount):
+    """Prefer a caller's explicit mount, then a matching active plan."""
+    if mount is None:
+        from config import settings
+        imaging = getattr(settings, 'IMAGING', None) or {}
+        if imaging.get('instrument', {}).get('name') == scope.name:
+            mount = imaging.get('mount')
+    return mount if mount is not None else scope.mounts[0]
 
 
 def get_telescope_by_id(telescope_id: str) -> Optional[ScopeSpecifications]:
@@ -190,12 +138,16 @@ def get_telescopes_by_manufacturer(manufacturer: str) -> List[ScopeSpecification
     return [scope for scope in database.values() if scope.manufacturer.lower() == manufacturer.lower()]
 
 
-def calculate_fov_compatibility(telescope_id: str, target_size_arcmin: float, use_mosaic: bool = True) -> bool:
+def calculate_fov_compatibility(telescope_id: str, target_size_arcmin: float,
+                                use_mosaic: bool = True, *, mount: Optional[str] = None) -> bool:
     """Check if telescope can capture target of given size"""
     scope = get_telescope_by_id(telescope_id)
     if not scope:
         return False
     
+    mount = _mount_for(scope, mount)
+    if mount not in scope.mounts or target_size_arcmin < 0:
+        return False
     target_size_deg = target_size_arcmin / 60.0
     
     # Check native FOV
@@ -204,7 +156,8 @@ def calculate_fov_compatibility(telescope_id: str, target_size_arcmin: float, us
         return True
     
     # Check mosaic FOV if available and requested
-    if use_mosaic and scope.has_mosaic_mode and scope.mosaic_fov_deg:
+    if (use_mosaic and scope.has_mosaic_mode and scope.mosaic_fov_deg
+            and (not scope.mosaic_requires_eq or mount == "eq")):
         mosaic_fov = min(scope.mosaic_fov_deg)
         return target_size_deg <= mosaic_fov
     
@@ -217,13 +170,14 @@ def calculate_pixel_scale(telescope_id: str) -> Optional[float]:
     if not scope:
         return None
     
-    # Pixel scale = (pixel_size_μm / focal_length_mm) * 206265
+    # Pixel scale in arcseconds per pixel for μm and mm.
     return (scope.pixel_size_um / scope.focal_length_mm) * 206.265
 
 
 def calculate_exposure_recommendation(telescope_id: str, target_type: TargetType,
                                     target_magnitude: float = 10.0, session_duration_min: float = 120.0,
-                                    moon_phase: float = 0.0, light_pollution: str = "moderate") -> Optional[ExposureRecommendation]:
+                                    moon_phase: float = 0.0, light_pollution: str = "moderate",
+                                    *, mount: Optional[str] = None) -> Optional[ExposureRecommendation]:
     """Calculate optimal exposure settings for telescope/target combination"""
     scope = get_telescope_by_id(telescope_id)
     if not scope:
@@ -328,17 +282,21 @@ def calculate_exposure_recommendation(telescope_id: str, target_type: TargetType
     moon_factor = 1.0 + (moon_phase * 0.3)  # Up to 30% longer exposure for full moon
     adjusted_exposure *= moon_factor
     
-    # Clamp exposure to scope limits
-    adjusted_exposure = max(scope.min_exposure_sec, min(adjusted_exposure, scope.max_exposure_sec))
-    
-    # Calculate number of frames
-    base_frames = int(session_duration_min * 60 / adjusted_exposure)
-    target_frames = int(base_frames * params['frames_multiplier'])
-    target_frames = max(10, min(target_frames, 200))  # Reasonable limits
-    
-    # Calculate total time
+    # Bound the individual frame using the selected mount. A budget shorter
+    # than one permitted frame cannot yield a valid acquisition.
+    mount = _mount_for(scope, mount)
+    if mount not in scope.mounts:
+        raise ValueError(f"{scope.name} does not support {mount}")
+    limit = scope.exposure_limits.get(mount, scope.max_exposure_sec)
+    seconds = session_duration_min * 60
+    if not math.isfinite(seconds) or seconds < scope.min_exposure_sec:
+        raise ValueError("The session must allow at least one frame.")
+    adjusted_exposure = max(scope.min_exposure_sec, min(round(adjusted_exposure, 1),
+                                                       limit, math.floor(seconds * 10) / 10))
+    base_frames = math.floor(seconds / adjusted_exposure + 1e-10)
+    target_frames = min(base_frames, max(10, min(int(base_frames * params['frames_multiplier']), 200)))
     total_time = (target_frames * adjusted_exposure) / 60.0
-    
+
     # Select ISO setting
     iso_preferences = {
         'low': scope.iso_range[0],
@@ -458,19 +416,13 @@ def compare_telescopes_for_target(target_type: TargetType, target_magnitude: flo
 def export_telescope_data(filename: str = "telescope_database.json") -> bool:
     """Export telescope database to JSON file"""
     try:
-        database = get_telescope_database()
-        export_data = {}
-        
-        for telescope_id, scope in database.items():
-            export_data[telescope_id] = asdict(scope)
-            # Convert enum to string for JSON serialization
-            export_data[telescope_id]['scope_type'] = scope.scope_type.value
-        
-        with open(filename, 'w') as f:
-            json.dump(export_data, f, indent=2)
-        
+        # Keep all fields, including wide-camera details, default flag and
+        # model-specific metadata that are outside the analysis dataclass.
+        raw = json.loads(_CATALOG.read_text(encoding="utf-8"))
+        Path(filename).write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n",
+                                  encoding="utf-8")
         return True
-    except Exception:
+    except (OSError, ValueError):
         return False
 
 

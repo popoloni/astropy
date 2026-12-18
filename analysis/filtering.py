@@ -34,6 +34,11 @@ def filter_objects_by_criteria(objects, start_time, end_time, exclude_insufficie
         BORTLE_INDEX,
     )
     
+    from config import settings
+    if 'exposure' in (settings.IMAGING or {}):
+        from astronomy.visibility import filter_visible_objects
+        return filter_visible_objects(objects, start_time, end_time, exclude_insufficient, use_margins)
+
     # Use parameter if provided, otherwise use config default
     if exclude_insufficient is None:
         exclude_insufficient = EXCLUDE_INSUFFICIENT_TIME

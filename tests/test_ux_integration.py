@@ -1,154 +1,65 @@
-#!/usr/bin/env python3
+"""Headless integration checks for the optional Kivy prototype.
+
+The iOS launchers use the web interface, tested in test_ios_night_plan.
+Reuse the existing scoped host doubles. No system-wide module replacements.
 """
-Test UX Integration
-Test gesture controls and theme system integration
-"""
+import ast
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock
 
-import sys
-import os
+if __package__:
+    from .test_ux_features import _UXTest
+else:
+    from test_ux_features import _UXTest
 
-# Add mobile app to path
-root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(root_dir, 'mobile_app'))
 
-def test_imports():
-    """Test that all UX modules can be imported"""
-    print("Testing UX module imports...")
-    
-    try:
-        from utils.gesture_manager import GestureManager, SwipeableWidget, AstronomyGestures
-        print("✓ Gesture manager imports successful")
-    except ImportError as e:
-        print(f"✗ Gesture manager import failed: {e}")
-        return False
-    
-    try:
-        from utils.theme_manager import ThemeManager, ThemedWidget, get_theme_manager
-        print("✓ Theme manager imports successful")
-    except ImportError as e:
-        print(f"✗ Theme manager import failed: {e}")
-        return False
-    
-    return True
+class TestPrototypeIntegration(_UXTest):
+    def test_imports(self):
+        for module, names in [
+            (self.gestures, ('GestureManager', 'SwipeableWidget', 'AstronomyGestures')),
+            (self.themes, ('ThemeManager', 'ThemedWidget', 'get_theme_manager')),
+        ]:
+            for name in names:
+                self.assertTrue(callable(getattr(module, name)))
 
-def test_theme_manager():
-    """Test theme manager functionality"""
-    print("\nTesting theme manager...")
-    
-    try:
-        from utils.theme_manager import get_theme_manager
-        
-        theme_manager = get_theme_manager()
-        
-        # Test theme availability
-        themes = theme_manager.get_available_themes()
-        print(f"✓ Available themes: {len(themes)}")
-        
+    def test_theme_manager(self):
+        manager = self.themes.get_theme_manager()
+        self.assertIs(manager, self.themes.get_theme_manager())
+        original = manager.current_theme
+        themes = manager.get_available_themes()
+        self.assertGreaterEqual(len(themes), 3)
         for theme in themes:
-            print(f"  - {theme['name']}: {theme['description']}")
-        
-        # Test theme switching
-        original_theme = theme_manager.current_theme
-        print(f"✓ Current theme: {original_theme}")
-        
-        # Try switching to each theme
-        for theme in themes:
-            if theme['id'] != original_theme:
-                success = theme_manager.set_theme(theme['id'])
-                if success:
-                    print(f"✓ Successfully switched to {theme['name']}")
-                    # Switch back
-                    theme_manager.set_theme(original_theme)
-                else:
-                    print(f"✗ Failed to switch to {theme['name']}")
-        
-        # Test color retrieval
-        bg_color = theme_manager.get_color('background_primary')
-        print(f"✓ Background color: {bg_color}")
-        
-        return True
-        
-    except Exception as e:
-        print(f"✗ Theme manager test failed: {e}")
-        return False
+            if theme['id'] != original:
+                self.assertTrue(manager.set_theme(theme['id']))
+                self.assertEqual(self.themes.get_theme_manager().current_theme, theme['id'])
+                self.assertEqual(len(manager.get_color('background_primary')), 4)
+                self.assertTrue(manager.set_theme(original))
 
-def test_gesture_manager():
-    """Test gesture manager functionality"""
-    print("\nTesting gesture manager...")
-    
-    try:
-        from utils.gesture_manager import GestureManager, AstronomyGestures
-        
-        # Test gesture manager creation
-        gesture_manager = GestureManager()
-        print("✓ Gesture manager created")
-        
-        # Test astronomy gestures
-        astronomy_gestures = AstronomyGestures()
-        print("✓ Astronomy gestures created")
-        
-        # Test gesture patterns
-        patterns = astronomy_gestures.get_gesture_patterns()
-        print(f"✓ Gesture patterns available: {len(patterns)}")
-        
-        for pattern_name, pattern_info in patterns.items():
-            print(f"  - {pattern_name}: {pattern_info.get('description', 'No description')}")
-        
-        return True
-        
-    except Exception as e:
-        print(f"✗ Gesture manager test failed: {e}")
-        return False
+    def test_gesture_manager(self):
+        widget = SimpleNamespace(gesture_manager=self.manager)
+        add, remove = Mock(), Mock()
+        self.gestures.AstronomyGestures.setup_target_gestures(
+            widget, {'add_to_planned': add, 'remove': remove})
+        self.touch(180)
+        add.assert_called_once()
+        remove.assert_not_called()
+        self.touch(-180, start=3)
+        remove.assert_called_once()
 
-def test_screen_integration():
-    """Test that screens can import UX modules"""
-    print("\nTesting screen integration...")
-    
-    try:
-        # Test targets screen integration
-        sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'mobile_app', 'screens'))
-        
-        # This should work without Kivy being installed
-        print("✓ Screen imports would work (Kivy not available for full test)")
-        
-        return True
-        
-    except Exception as e:
-        print(f"✗ Screen integration test failed: {e}")
-        return False
+    def test_screen_integration(self):
+        # Validate the optional screen's actual imports without starting a GUI.
+        src = Path(__file__).resolve().parents[1]/'mobile_app/screens/targets_screen.py'
+        found = set()
+        modules = {'utils.gesture_manager': self.gestures, 'utils.theme_manager': self.themes}
+        for node in ast.walk(ast.parse(src.read_text(encoding='utf-8'))):
+            if isinstance(node, ast.ImportFrom) and node.module in modules:
+                found.add(node.module)
+                for entry in node.names:
+                    self.assertTrue(hasattr(modules[node.module], entry.name))
+        self.assertEqual(found, set(modules))
 
-def main():
-    """Run all UX integration tests"""
-    print("UX Integration Test Suite")
-    print("=" * 40)
-    
-    tests = [
-        test_imports,
-        test_theme_manager,
-        test_gesture_manager,
-        test_screen_integration
-    ]
-    
-    passed = 0
-    total = len(tests)
-    
-    for test in tests:
-        try:
-            if test():
-                passed += 1
-        except Exception as e:
-            print(f"✗ Test {test.__name__} failed with exception: {e}")
-    
-    print("\n" + "=" * 40)
-    print(f"Test Results: {passed}/{total} tests passed")
-    
-    if passed == total:
-        print("🎉 All UX integration tests passed!")
-        return True
-    else:
-        print("❌ Some UX integration tests failed")
-        return False
 
 if __name__ == '__main__':
-    success = main()
-    sys.exit(0 if success else 1)
+    unittest.main()

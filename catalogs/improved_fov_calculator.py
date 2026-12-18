@@ -34,62 +34,44 @@ def load_nebula_boundaries():
 
 
 def calculate_boundary_fov(boundaries):
-    """Calculate FOV from nebula boundary paths"""
-    if not boundaries:
+    """Enclose every nebular contour in a local spherical east/north frame."""
+    points = [(math.radians(ra % 360), math.radians(dec))
+              for contour in boundaries or () for ra, dec in contour.get('path', ())]
+    if len(points) < 3:
         return None
-    
-    # Find the largest boundary (typically the outermost contour)
-    largest_boundary = max(boundaries, key=lambda b: len(b.get('path', [])))
-    path = largest_boundary.get('path', [])
-    
-    if len(path) < 3:
+
+    # Centre the frame on the shortest RA interval, including 0h crossings.
+    ras = sorted(ra for ra, _ in points)
+    decs = [dec for _, dec in points]
+    gap, origin = max((b - a, b) for a, b in zip(ras, ras[1:] + [ras[0] + math.tau]))
+    ra0 = origin + (math.tau - gap) / 2
+    dec0 = (min(decs) + max(decs)) / 2
+    sin0, cos0 = math.sin(dec0), math.cos(dec0)
+    longitudes, latitudes = [], []
+    for ra, dec in points:
+        x = math.cos(dec) * math.cos(ra - ra0)
+        east = math.cos(dec) * math.sin(ra - ra0)
+        z = math.sin(dec)
+        forward = x * cos0 + z * sin0
+        north = z * cos0 - x * sin0
+        longitudes.append(math.atan2(east, forward))
+        latitudes.append(math.atan2(north, math.hypot(forward, east)))
+    width = math.degrees(max(longitudes) - min(longitudes)) * 60
+    height = math.degrees(max(latitudes) - min(latitudes)) * 60
+    if width <= 0 or height <= 0:
         return None
-    
-    # Extract RA and Dec coordinates
-    ras = [point[0] for point in path]
-    decs = [point[1] for point in path]
-    
-    # Calculate bounding box
-    min_ra, max_ra = min(ras), max(ras)
-    min_dec, max_dec = min(decs), max(decs)
-    
-    # Handle RA wrap-around at 0/360 degrees
-    if max_ra - min_ra > 180:
-        # Likely crossing 0° - adjust by shifting negative RAs
-        ras_adjusted = [ra + 360 if ra < 180 else ra for ra in ras]
-        min_ra, max_ra = min(ras_adjusted), max(ras_adjusted)
-        if max_ra > 360:
-            max_ra -= 360
-            min_ra -= 360
-    
-    # Convert to angular size
-    ra_width = abs(max_ra - min_ra)
-    dec_height = abs(max_dec - min_dec)
-    
-    # Convert degrees to arcminutes
-    ra_arcmin = ra_width * 60
-    dec_arcmin = dec_height * 60
-    
-    return f"{ra_arcmin:.1f}'x{dec_arcmin:.1f}'"
+    return f"{width:.3f}'x{height:.3f}'"
 
 
 def calculate_ellipse_fov(ellipse_data):
-    """Calculate FOV from ellipse parameters"""
-    if not ellipse_data or not isinstance(ellipse_data, dict):
+    """The supplied SIMBAD a/b values are full axes in degrees, e.g. M13 is 0.55° or 33′."""
+    if not isinstance(ellipse_data, dict):
         return None
-    
-    # Ellipse parameters: a (major axis), b (minor axis) in degrees
-    a = ellipse_data.get('a', 0)  # Semi-major axis in degrees
-    b = ellipse_data.get('b', 0)  # Semi-minor axis in degrees
-    
+    a = ellipse_data.get('a', 0)
+    b = ellipse_data.get('b', 0)
     if a <= 0 or b <= 0:
         return None
-    
-    # Convert to full axis dimensions in arcminutes
-    major_axis_arcmin = a * 2 * 60  # Convert degrees to arcminutes
-    minor_axis_arcmin = b * 2 * 60
-    
-    return f"{major_axis_arcmin:.1f}'x{minor_axis_arcmin:.1f}'"
+    return f"{a * 60:.3f}'x{b * 60:.3f}'"
 
 
 def calculate_size_fov(size_data, category="", obj_id=""):
@@ -102,15 +84,15 @@ def calculate_size_fov(size_data, category="", obj_id=""):
     
     # Special cases for known objects with specific aspect ratios
     obj_id_lower = obj_id.lower()
-    if 'm31' in obj_id_lower or 'ngc224' in obj_id_lower:
+    if obj_id_lower in ('m31', 'ngc224'):
         # M31 has specific aspect ratio
         width = size_arcmin
         height = size_arcmin * 0.35  # M31 is highly elongated (178' x 63')
-    elif 'm42' in obj_id_lower or 'ngc1976' in obj_id_lower:
+    elif obj_id_lower in ('m42', 'ngc1976'):
         # M42 Orion Nebula has specific aspect ratio
         width = size_arcmin
         height = size_arcmin * 0.7  # M42 is moderately elongated (85' x 60')
-    elif 'ngc253' in obj_id_lower:
+    elif obj_id_lower == 'ngc253':
         # NGC 253 Sculptor Galaxy is highly elongated
         width = size_arcmin
         height = size_arcmin * 0.25  # Very elongated (27.5' x 6.8')
@@ -170,7 +152,9 @@ def calculate_accurate_fov(obj, nebula_boundaries=None):
             return size_fov, "size"
     
     # 4. Category-based estimation (fallback)
-    magnitude = obj.get('magnitude', 10.0)
+    magnitude = obj.get('magnitude')
+    if magnitude is None:
+        magnitude = 10.0  # Size heuristic only, not a catalog magnitude.
     estimated_fov = estimate_fov_from_category(category, magnitude)
     return estimated_fov, "estimated"
 

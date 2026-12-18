@@ -7,22 +7,24 @@ import numpy as np
 import matplotlib.pyplot as plt
 from plots.base import setup_plot, setup_altaz_plot, PlotConfig
 from plots.utils.verification import PlotVerifier
+from config.settings import MIN_AZ, MAX_AZ, MIN_ALT, MAX_ALT
 
-def test_plot_verifier_initialization():
+def test_plot_verifier_initialization(tmp_path, monkeypatch):
     """Test PlotVerifier initialization."""
+    monkeypatch.chdir(tmp_path)
     verifier = PlotVerifier()
     assert verifier.baseline_dir == "tests/baseline_plots"
     assert verifier.temp_dir == "tests/temp_plots"
     assert verifier.tolerance == 0.01
 
-def test_basic_plot_verification():
+def test_basic_plot_verification(tmp_path):
     """Test basic plot verification."""
-    verifier = PlotVerifier()
+    verifier = PlotVerifier(tmp_path / 'expected', tmp_path / 'rendered')
     
-    def unique_test_plot():
+    def unique_test_plot(color="blue"):
         fig, ax = setup_plot()
         x = np.linspace(0, 10, 100)
-        ax.plot(x, np.sin(x))
+        ax.plot(x, np.sin(x), color=color)
         return fig
     
     # First run should create baseline or match existing one
@@ -39,10 +41,15 @@ def test_basic_plot_verification():
     result = verifier.verify_plot(unique_test_plot)
     assert result['match'] == True
     assert 'mean_difference' in result
+    assert result['mean_difference'] == pytest.approx(0)
 
-def test_plot_metadata_verification():
+    # A changed render must fail comparison against the same saved baseline.
+    assert not verifier.verify_plot(unique_test_plot, color="red")['match']
+
+
+def test_plot_metadata_verification(tmp_path):
     """Test plot metadata verification."""
-    verifier = PlotVerifier()
+    verifier = PlotVerifier(tmp_path / 'expected', tmp_path / 'rendered')
     
     def unique_metadata_test_plot():
         fig, ax = setup_plot()
@@ -102,10 +109,11 @@ def test_altaz_plot_setup():
     assert ax.get_xlabel() == 'Azimuth (degrees)'
     assert ax.get_ylabel() == 'Altitude (degrees)'
     
-    # Check axis limits
-    assert ax.get_xlim() == (0, 360)
-    assert ax.get_ylim() == (0, 90)
-    
-    # Check grid is enabled
-    assert ax.xaxis.grid
-    assert ax.yaxis.grid 
+    # The configured azimuth window can wrap through north. In that case
+    # the display origin is the western edge, with ten degrees of padding.
+    left, right = (0, MAX_AZ + 360 - MIN_AZ) if MIN_AZ > MAX_AZ else (MIN_AZ, MAX_AZ)
+    assert ax.get_xlim() == (left - 10, right + 10)
+    assert ax.get_ylim() == (MIN_ALT - 10, MAX_ALT + 10)
+    assert ax.patches[0].get_width() == right - left
+    assert any(line.get_visible() for line in ax.get_xgridlines())
+    assert any(line.get_visible() for line in ax.get_ygridlines())

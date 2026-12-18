@@ -6,25 +6,43 @@ This test suite compares our custom moon calculations against the astropy librar
 to ensure accuracy and identify any calculation errors.
 """
 
+import sys
 import unittest
-import math
+from pathlib import Path
 from datetime import datetime, timedelta
 import pytz
 
 # Import astropy for reference calculations
 try:
     from astropy.time import Time
-    from astropy.coordinates import get_moon, get_sun, EarthLocation, AltAz
+    from astropy.coordinates import (
+        get_body, get_sun, EarthLocation, AltAz, GeocentricTrueEcliptic,
+    )
     from astropy import units as u
-    import astropy.coordinates as coord
+    from astropy.utils import iers
     ASTROPY_AVAILABLE = True
 except ImportError:
     ASTROPY_AVAILABLE = False
-    print("Warning: astropy not available. Installing...")
 
 # Import our moon calculation functions
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from astronomy.celestial import calculate_moon_phase, calculate_moon_position, get_moon_phase_icon
-from astronomy.time_utils import calculate_julian_date
+from config import settings
+
+
+def _reference_phase(instant):
+    """Fraction of the lunar cycle, preserving waxing vs. waning."""
+    time = Time(instant)
+    frame = GeocentricTrueEcliptic(equinox=time, obstime=time)
+    moon = get_body("moon", time).transform_to(frame)
+    sun = get_sun(time).transform_to(frame)
+    return (moon.lon - sun.lon).degree % 360 / 360
+
+
+def _cycle_error(a, b):
+    # 0.999 and 0.001 are two thousandths of a cycle apart at new moon.
+    return abs((a - b + 0.5) % 1.0 - 0.5)
 
 
 class TestMoonCalculations(unittest.TestCase):
@@ -32,9 +50,6 @@ class TestMoonCalculations(unittest.TestCase):
     
     def setUp(self):
         """Set up test fixtures."""
-        if not ASTROPY_AVAILABLE:
-            self.skipTest("astropy library not available")
-        
         # Test dates - including various moon phases
         self.test_dates = [
             datetime(2024, 1, 11, 12, 0, 0, tzinfo=pytz.UTC),  # New Moon
@@ -44,14 +59,8 @@ class TestMoonCalculations(unittest.TestCase):
             datetime(2024, 6, 21, 12, 0, 0, tzinfo=pytz.UTC),  # Summer solstice
             datetime(2024, 12, 21, 12, 0, 0, tzinfo=pytz.UTC), # Winter solstice
         ]
-        
-        # Observer location (Milan, Italy - same as application)
-        self.observer_location = EarthLocation(
-            lat=45.4642 * u.deg,
-            lon=9.1900 * u.deg,
-            height=122 * u.m
-        )
-    
+
+    @unittest.skipUnless(ASTROPY_AVAILABLE, "Astropy development reference unavailable")
     def test_moon_phase_accuracy(self):
         """Test moon phase calculation accuracy against astropy."""
         print("\n🌙 Testing Moon Phase Calculations")
@@ -62,25 +71,9 @@ class TestMoonCalculations(unittest.TestCase):
                 # Our calculation
                 our_phase = calculate_moon_phase(test_date)
                 
-                # Astropy reference calculation
-                time_astropy = Time(test_date)
-                moon_astropy = get_moon(time_astropy)
-                sun_astropy = get_sun(time_astropy)
-                
-                # Calculate phase angle using astropy
-                separation = moon_astropy.separation(sun_astropy)
-                # Phase angle is supplementary to separation
-                phase_angle = 180 * u.deg - separation
-                
-                # Convert to illuminated fraction (0 = new, 0.5 = full, 1 = new)
-                astropy_phase = (1 + math.cos(phase_angle.to(u.rad).value)) / 2
-                
-                # Convert our phase to match astropy's convention if needed
-                # Our phase: 0=new, 0.5=full, 1=new
-                # Astropy phase: 0=new, 0.5=full, 1=new
-                
-                phase_diff = abs(our_phase - astropy_phase)
-                
+                astropy_phase = _reference_phase(test_date)
+                phase_diff = _cycle_error(our_phase, astropy_phase)
+
                 print(f"  Date: {test_date.strftime('%Y-%m-%d')}")
                 print(f"    Our phase: {our_phase:.4f}")
                 print(f"    Astropy:   {astropy_phase:.4f}")
@@ -93,14 +86,15 @@ class TestMoonCalculations(unittest.TestCase):
                 print(f"    Our name: {our_name} {our_icon}")
                 print(f"    Expected: {astropy_name} {astropy_icon}")
                 
-                # Assert accuracy within 5% (0.05)
-                self.assertLess(phase_diff, 0.05, 
+                # 0.001 cycles is 0.36 degrees of lunar elongation.
+                self.assertLess(phase_diff, 0.001,
                     f"Moon phase calculation error too large on {test_date}: "
                     f"our={our_phase:.4f}, astropy={astropy_phase:.4f}, "
                     f"diff={phase_diff:.4f}")
                 
                 print("    ✅ Passed\n")
     
+    @unittest.skipUnless(ASTROPY_AVAILABLE, "Astropy development reference unavailable")
     def test_moon_position_accuracy(self):
         """Test moon position calculation accuracy against astropy."""
         print("\n🌙 Testing Moon Position Calculations")
@@ -113,11 +107,16 @@ class TestMoonCalculations(unittest.TestCase):
                 
                 # Astropy reference calculation
                 time_astropy = Time(test_date)
-                moon_astropy = get_moon(time_astropy)
+                moon_astropy = get_body("moon", time_astropy)
                 
                 # Transform to horizontal coordinates for our location
-                altaz_frame = AltAz(obstime=time_astropy, location=self.observer_location)
-                moon_altaz = moon_astropy.transform_to(altaz_frame)
+                observer = settings.OBSERVER
+                location = EarthLocation(lat=observer.lat_deg * u.deg,
+                                         lon=observer.lon_deg * u.deg,
+                                         height=observer.elevation * u.m)
+                altaz_frame = AltAz(obstime=time_astropy, location=location)
+                with iers.conf.set_temp("auto_download", False):
+                    moon_altaz = moon_astropy.transform_to(altaz_frame)
                 
                 astropy_alt = moon_altaz.alt.deg
                 astropy_az = moon_altaz.az.deg
@@ -134,13 +133,13 @@ class TestMoonCalculations(unittest.TestCase):
                 print(f"    Astropy:      Alt={astropy_alt:.2f}°, Az={astropy_az:.2f}°")
                 print(f"    Differences:  Alt={alt_diff:.2f}°, Az={az_diff:.2f}°")
                 
-                # Assert accuracy within 2 degrees for altitude, 5 degrees for azimuth
-                self.assertLess(alt_diff, 2.0,
+                # Allow the planner's atmospheric refraction near the horizon.
+                self.assertLess(alt_diff, 0.8,
                     f"Moon altitude error too large on {test_date}: "
                     f"our={our_alt:.2f}°, astropy={astropy_alt:.2f}°, "
                     f"diff={alt_diff:.2f}°")
                 
-                self.assertLess(az_diff, 5.0,
+                self.assertLess(az_diff, 0.5,
                     f"Moon azimuth error too large on {test_date}: "
                     f"our={our_az:.2f}°, astropy={astropy_az:.2f}°, "
                     f"diff={az_diff:.2f}°")
@@ -218,12 +217,13 @@ class TestMoonCalculations(unittest.TestCase):
                   f"Phase={curr_phase:.3f}, Change={phase_diff:.3f}")
             
             # Allow for some variation in daily change
-            self.assertLess(abs(abs(phase_diff) - expected_change), 0.02,
+            self.assertLess(abs(phase_diff - expected_change), 0.02,
                 f"Unexpected phase change on day {i}: "
                 f"change={phase_diff:.3f}, expected≈{expected_change:.3f}")
         
         print("    ✅ Phase progression is consistent\n")
     
+    @unittest.skipUnless(ASTROPY_AVAILABLE, "Astropy development reference unavailable")
     def test_current_moon_phase(self):
         """Test the current moon phase to verify today's calculation."""
         print("\n🌙 Testing Current Moon Phase")
@@ -233,63 +233,18 @@ class TestMoonCalculations(unittest.TestCase):
         our_phase = calculate_moon_phase(now)
         our_icon, our_name = get_moon_phase_icon(our_phase)
         
-        # Astropy reference
-        time_astropy = Time(now)
-        moon_astropy = get_moon(time_astropy)
-        sun_astropy = get_sun(time_astropy)
-        
-        separation = moon_astropy.separation(sun_astropy)
-        phase_angle = 180 * u.deg - separation
-        astropy_phase = (1 + math.cos(phase_angle.to(u.rad).value)) / 2
+        astropy_phase = _reference_phase(now)
         astropy_icon, astropy_name = get_moon_phase_icon(astropy_phase)
         
         print(f"  Current time: {now.strftime('%Y-%m-%d %H:%M:%S UTC')}")
         print(f"  Our calculation: {our_name} {our_icon} (phase={our_phase:.3f})")
         print(f"  Astropy reference: {astropy_name} {astropy_icon} (phase={astropy_phase:.3f})")
         
-        phase_diff = abs(our_phase - astropy_phase)
+        phase_diff = _cycle_error(our_phase, astropy_phase)
         print(f"  Phase difference: {phase_diff:.3f}")
         
-        if phase_diff < 0.05:
-            print("  ✅ Current moon phase calculation is accurate!")
-        else:
-            print(f"  ⚠️ Current moon phase may be inaccurate (diff={phase_diff:.3f})")
-        
-        # This is informational, not a hard assertion since we don't know the exact current phase
-        return our_name, astropy_name
-
-
-def install_astropy():
-    """Install astropy if not available."""
-    try:
-        import subprocess
-        import sys
-        print("Installing astropy...")
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "astropy"])
-        print("Astropy installed successfully!")
-        return True
-    except Exception as e:
-        print(f"Failed to install astropy: {e}")
-        return False
+        self.assertLess(phase_diff, 0.001)
 
 
 if __name__ == '__main__':
-    # Try to install astropy if not available
-    if not ASTROPY_AVAILABLE:
-        if install_astropy():
-            try:
-                from astropy.time import Time
-                from astropy.coordinates import get_moon, get_sun, EarthLocation, AltAz
-                from astropy import units as u
-                import astropy.coordinates as coord
-                ASTROPY_AVAILABLE = True
-                print("Astropy successfully imported after installation!")
-            except ImportError:
-                print("Failed to import astropy after installation.")
-    
-    if ASTROPY_AVAILABLE:
-        # Run the tests
-        unittest.main(verbosity=2)
-    else:
-        print("Cannot run tests without astropy library.")
-        print("Please install astropy manually: pip install astropy") 
+    unittest.main(verbosity=2)

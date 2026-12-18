@@ -10,7 +10,6 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from matplotlib.patches import Rectangle, Ellipse
 import numpy as np
-import pytz
 from datetime import datetime, timedelta
 import logging
 
