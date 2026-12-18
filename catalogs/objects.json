@@ -2240,7 +2240,7 @@
     {
         "id": "M24",
         "idMessier": "24",
-        "idNgc": "6603",
+        "idIc": "4715",
         "constellation": "Sgr",
         "category": "cluster-open",
         "ra": 274.225,
@@ -2251,7 +2251,7 @@
         "gain": 200,
         "exposure": 10000000,
         "orientation": 0,
-        "magnitude": 11.5,
+        "magnitude": 4.6,
         "size": 120,
         "realSize": 600,
         "distance": 10000,
@@ -2974,7 +2974,6 @@
     {
         "id": "M45",
         "idMessier": "45",
-        "idNgc": "1432",
         "constellation": "Tau",
         "category": "cluster-open",
         "ra": 56.7405,

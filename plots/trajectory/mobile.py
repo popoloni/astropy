@@ -6,7 +6,6 @@ This module provides trajectory plotting functions optimized for mobile display.
 import matplotlib.pyplot as plt
 import numpy as np
 from datetime import timedelta, datetime
-import pytz
 from typing import List, Tuple, Optional, Any
 import logging
 

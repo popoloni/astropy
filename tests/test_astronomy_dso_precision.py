@@ -48,7 +48,8 @@ from models.celestial_objects import CelestialObject
 try:
     import astropy.units as u
     from astropy.time import Time
-    from astropy.coordinates import SkyCoord, EarthLocation, AltAz, get_sun, get_moon
+    from astropy.coordinates import SkyCoord, EarthLocation, AltAz, get_sun, get_body
+    from astropy.utils import iers
     from astropy.coordinates import ICRS, FK5
     import numpy as np
     ASTROPY_AVAILABLE = True
@@ -66,11 +67,14 @@ class DSOPrecisionAccuracyTests(unittest.TestCase):
         if not ASTROPY_AVAILABLE:
             raise unittest.SkipTest("Astropy not available")
         
-        # Test location: Milano, Italy
-        cls.observer_lat = 45.52  # degrees
-        cls.observer_lon = 9.22   # degrees
-        cls.observer_elevation = 122  # meters
-        
+        # Always compare the same observing site and use offline IERS data.
+        from config.settings import OBSERVER
+        cls.observer_lat = OBSERVER.lat_deg
+        cls.observer_lon = OBSERVER.lon_deg
+        cls.observer_elevation = OBSERVER.elevation
+        cls.addClassCleanup(setattr, iers.conf, 'auto_download', iers.conf.auto_download)
+        iers.conf.auto_download = False
+
         # Create Astropy observer location
         cls.astropy_location = EarthLocation(
             lat=cls.observer_lat * u.deg,
@@ -221,6 +225,7 @@ class DSOPrecisionAccuracyTests(unittest.TestCase):
                     print(f"Error calculating {dso.name}: {e}")
         
         # Analyze results
+        self.assertEqual(len(dso_errors), 3 * len(test_objects))
         if dso_errors:
             max_error = max(dso_errors)
             avg_error = sum(dso_errors) / len(dso_errors)
@@ -321,6 +326,7 @@ class DSOPrecisionAccuracyTests(unittest.TestCase):
                 print(f"Error calculating {star['name']}: {e}")
         
         # Analyze results
+        self.assertEqual(len(star_errors), len(self.constellation_stars))
         if star_errors:
             max_error = max(star_errors)
             avg_error = sum(star_errors) / len(star_errors)
@@ -447,7 +453,7 @@ class DSOPrecisionAccuracyTests(unittest.TestCase):
             high_precision_moon_dec = high_precision_moon_dict['dec']
             
             # Astropy ground truth
-            astropy_moon = get_moon(astropy_time)
+            astropy_moon = get_body('moon', astropy_time)
             astropy_moon_ra = astropy_moon.ra.degree
             astropy_moon_dec = astropy_moon.dec.degree
             
@@ -582,6 +588,9 @@ class DSOPrecisionAccuracyTests(unittest.TestCase):
                           len(cls.results['coordinate_transformations'])
         }
         
+        # Leave checked-in reports alone when running the test suite.
+        if __name__ != '__main__':
+            return
         # Save detailed results
         results_file = Path(__file__).parent / 'dso_precision_accuracy_report.json'
         with open(results_file, 'w') as f:

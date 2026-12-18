@@ -6,6 +6,7 @@ including precision mode switching, validation, and context management.
 """
 
 import json
+from copy import deepcopy
 import os
 import logging
 from contextlib import contextmanager
@@ -72,7 +73,7 @@ def load_precision_config() -> Dict[str, Any]:
                 config = json.load(f)
                 
             # Merge with defaults for any missing keys
-            merged_config = DEFAULT_PRECISION_CONFIG.copy()
+            merged_config = deepcopy(DEFAULT_PRECISION_CONFIG)
             for section, values in config.items():
                 if section in merged_config:
                     merged_config[section].update(values)
@@ -84,7 +85,7 @@ def load_precision_config() -> Dict[str, Any]:
         except Exception as e:
             logger.warning(f"Failed to load config from {config_path}: {e}")
     
-    return DEFAULT_PRECISION_CONFIG.copy()
+    return deepcopy(DEFAULT_PRECISION_CONFIG)
 
 def save_precision_config(config: Dict[str, Any]) -> None:
     """
@@ -236,7 +237,7 @@ def precision_context(mode: str, **config_overrides):
     
     # Save current state
     old_mode = thread_config.precision_mode
-    old_config = thread_config.config.copy()
+    old_config = deepcopy(thread_config.config)
     
     try:
         # Apply temporary changes

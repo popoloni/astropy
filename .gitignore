@@ -52,3 +52,8 @@ venv.bak/
 
 # Local configuration
 local_config.json
+# Local site calibration and exposure log
+/observatory.json
+/observatory.*.tmp
+/astroscope-display.json
+/mobile-evidence/

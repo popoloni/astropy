@@ -97,71 +97,24 @@ EXCLUDE_INSUFFICIENT_TIME = CONFIG['scheduling']['exclude_insufficient_time']
 MULTI_NIGHT_VISUAL_INDICATOR = CONFIG['scheduling'].get('multi_night_visual_indicator', 'dashed_lines')
 MULTI_NIGHT_COLOR = CONFIG['scheduling'].get('multi_night_color', 'pink')
 
-# Imaging Configuration - Load from default scope in scope_data.json
-def _get_default_scope_config():
-    """Get default scope configuration from scope_data.json"""
-    try:
-        # Load scope_data.json directly to avoid circular imports
-        import json
-        import os
-        
-        current_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        scope_data_path = os.path.join(current_dir, 'scope_data.json')
-        
-        with open(scope_data_path, 'r') as f:
-            scope_data = json.load(f)
-        
-        # Find the default scope
-        for scope_id, data in scope_data.items():
-            if data.get('default', False):
-                return {
-                    'name': data['name'],
-                    'fov_width': data['native_fov_deg'][0],
-                    'fov_height': data['native_fov_deg'][1],
-                    'mosaic_fov_width': data['mosaic_fov_deg'][0],
-                    'mosaic_fov_height': data['mosaic_fov_deg'][1],
-                    'pixel_size': data['pixel_size_um'],
-                    'focal_length': data['focal_length_mm'],
-                    'aperture': data['aperture_mm'],
-                    'sensor_model': data['sensor_model'],
-                    'resolution_mp': data['resolution_mp']
-                }
-        
-        # If no default found, use first scope
-        if scope_data:
-            first_scope = next(iter(scope_data.values()))
-            return {
-                'name': first_scope['name'],
-                'fov_width': first_scope['native_fov_deg'][0],
-                'fov_height': first_scope['native_fov_deg'][1],
-                'mosaic_fov_width': first_scope['mosaic_fov_deg'][0],
-                'mosaic_fov_height': first_scope['mosaic_fov_deg'][1],
-                'pixel_size': first_scope['pixel_size_um'],
-                'focal_length': first_scope['focal_length_mm'],
-                'aperture': first_scope['aperture_mm'],
-                'sensor_model': first_scope['sensor_model'],
-                'resolution_mp': first_scope['resolution_mp']
-            }
-            
-    except Exception as e:
-        print(f"Warning: Could not load default scope configuration: {e}")
-    
-    # Fallback configuration if scope loading fails
-    return {
-        'name': 'Vespera Passenger',
-        'fov_width': 1.6,
-        'fov_height': 1.6,
-        'mosaic_fov_width': 4.18,
-        'mosaic_fov_height': 2.45,
-        'pixel_size': 2.0,
-        'focal_length': 200,
-        'aperture': 50,
-        'sensor_model': 'Sony IMX678',
-        'resolution_mp': 12.5
-    }
+# Every planner entry point reads the same instrument definitions.
+def scope_config(data):
+    width, height = data['native_fov_deg']
+    mw, mh = data['mosaic_fov_deg']
+    return dict(name=data['name'], fov_width=width, fov_height=height,
+                mosaic_fov_width=mw, mosaic_fov_height=mh,
+                pixel_size=data['pixel_size_um'], focal_length=data['focal_length_mm'],
+                aperture=data['aperture_mm'], sensor_model=data['sensor_model'],
+                resolution_mp=data['resolution_mp'])
 
-# Load default scope configuration
-DEFAULT_SCOPE_CONFIG = _get_default_scope_config()
+
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       'scope_data.json'), encoding='utf-8') as _source:
+    INSTRUMENTS = json.load(_source)
+DEFAULT_SCOPE_ID = next((k for k, s in INSTRUMENTS.items() if s.get('default')), next(iter(INSTRUMENTS)))
+DEFAULT_SCOPE_CONFIG = scope_config(INSTRUMENTS[DEFAULT_SCOPE_ID])
+BALCONY = None
+IMAGING = None
 
 # Scope specifications from default scope
 SCOPE_FOV_WIDTH = DEFAULT_SCOPE_CONFIG['fov_width']

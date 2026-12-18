@@ -7,6 +7,7 @@ modules for consistent behavior and code reuse.
 
 import re
 import math
+from datetime import timedelta
 from typing import List, Tuple, Optional, Any
 
 
@@ -29,9 +30,14 @@ def get_azimuth_window_span(min_az, max_az):
 
 def azimuth_to_display_x(azimuth_deg, min_az, max_az):
     """Map real azimuth to display x coordinate for wrap-safe plotting."""
-    if is_wrap_azimuth_window(min_az, max_az):
-        return (normalize_azimuth(azimuth_deg) - normalize_azimuth(min_az)) % 360.0
-    return azimuth_deg
+    # Map an extended-margin point to the closest side of the visible window.
+    # For 315°–90°, for example, 312° should plot at −3°, not 357°.
+    span = get_azimuth_window_span(min_az, max_az)
+    left = 0 if is_wrap_azimuth_window(min_az, max_az) else min_az
+    position = (azimuth_deg - min_az) % 360.0
+    if position > (360 + span) / 2:
+        position -= 360
+    return left + position
 
 
 def display_x_to_azimuth(display_x, min_az, max_az):
@@ -88,8 +94,8 @@ def get_visible_azimuth_segments(min_az, max_az):
     return [(min_az, max_az)]
 
 
-def split_trajectory_by_azimuth_wrap(azimuths, altitudes, threshold=180.0):
-    """Split trajectories where azimuth jumps over wrap boundary to avoid artifacts."""
+def split_trajectory_by_azimuth_wrap(azimuths, altitudes, threshold=180.0, times=None):
+    """Split at wrap boundaries and gaps in one-minute UTC samples."""
     if not azimuths or not altitudes or len(azimuths) != len(altitudes):
         return []
 
@@ -98,7 +104,8 @@ def split_trajectory_by_azimuth_wrap(azimuths, altitudes, threshold=180.0):
     seg_alt = [altitudes[0]]
 
     for idx in range(1, len(azimuths)):
-        if abs(azimuths[idx] - azimuths[idx - 1]) > threshold:
+        gap = times is not None and times[idx] - times[idx - 1] > timedelta(minutes=1)
+        if gap or abs(azimuths[idx] - azimuths[idx - 1]) > threshold:
             if len(seg_az) > 1:
                 segments.append((seg_az, seg_alt))
             seg_az = [azimuths[idx]]
@@ -114,6 +121,14 @@ def split_trajectory_by_azimuth_wrap(azimuths, altitudes, threshold=180.0):
         segments.append((azimuths, altitudes))
 
     return segments
+
+
+def hour_marker_format(start_utc, end_utc):
+    """Disambiguate repeated hour markers on nights with changing UTC offsets."""
+    from astronomy.time_utils import get_local_timezone
+    zone = get_local_timezone()
+    changes = start_utc.astimezone(zone).utcoffset() != end_utc.astimezone(zone).utcoffset()
+    return "%Hh %Z" if changes else "%Hh"
 
 
 def circular_mean_degrees(angles_deg):
@@ -149,7 +164,7 @@ def get_abbreviated_name(full_name, max_length=12):
         return f"M{m_match.group(1)}"
     
     # Then try NGC number
-    ngc_match = re.match(r'NGC\s*(\d+)', full_name)
+    ngc_match = re.match(r'NGC\s*(\d+(?:[/_]\d+)*)', full_name)
     if ngc_match:
         return f"NGC{ngc_match.group(1)}"
     
@@ -425,7 +440,7 @@ def create_color_palette(n_colors, palette_type='default'):
     
     return colors
 
-def finalize_plot_legend(ax):
+def finalize_plot_legend(ax, title='Objects and Conditions'):
     """
     Finalize plot legend with sorted entries, keeping special entries first.
     
@@ -470,10 +485,14 @@ def finalize_plot_legend(ax):
         final_handles.append(handle)
         final_labels.append(label)
     
-    # Update legend
-    if final_handles:
-        ax.legend(final_handles, final_labels,
-                 bbox_to_anchor=(1.02, 1),
-                 loc='upper left',
-                 borderaxespad=0,
-                 title='Objects and Conditions')
+    # Fit the whole legend inside the figure. A long winter night can have
+    # dozens of targets, even when each mosaic is listed only once.
+    fig = ax.figure
+    rows_per_column = max(1, int((fig.get_figheight() - 1.8) * 72 / 14))
+    columns = math.ceil(len(final_handles) / rows_per_column)
+    width = max(fig.get_figwidth(), 10 + 1.7 * columns)
+    fig.set_figwidth(width)
+    ax.set_position([0.07, 0.10, 0.90 - (1.7 * columns / width), 0.82])
+    ax.legend(final_handles, final_labels, ncol=columns,
+              bbox_to_anchor=(1.01, 1), loc='upper left', borderaxespad=0,
+              title=title, fontsize=8, columnspacing=1.0, handlelength=1.5)

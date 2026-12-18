@@ -9,28 +9,17 @@ object analysis.
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 from matplotlib.patches import Rectangle, Patch
-from matplotlib.dates import DateFormatter
-import numpy as np
-import pytz
 from datetime import datetime, timedelta
-import math
 
 # Import astronomy functions
-from astronomy import (
-    find_visibility_window, calculate_visibility_duration, 
-    get_local_timezone, calculate_altaz, calculate_sun_position
-)
+from astronomy import find_visibility_window, get_local_timezone
+from astronomy.time_utils import UTC, local_to_utc, utc_to_local, format_time
 
 # Import utility functions
 from ..utils.common import get_abbreviated_name
 
 # Import configuration constants
-from config.settings import (
-    MIN_ALT, MAX_ALT, MIN_AZ, MAX_AZ, GRID_ALPHA, VISIBLE_REGION_ALPHA
-)
-
-# Import matplotlib date conversion functions
-from matplotlib.dates import date2num, num2date
+from config.settings import GRID_ALPHA
 
 # Constants for visibility plotting
 FIGURE_SIZE = (15, 10)
@@ -73,21 +62,13 @@ def plot_visibility_chart(objects, start_time, end_time, schedule=None, title="O
     tuple
         (fig, ax) matplotlib figure and axes objects
     """
-    # Ensure times are in local timezone
+    # Use UTC for all bar widths and comparisons. A local wall clock can
+    # repeat or skip an hour even in the middle of one continuous bar.
     local_tz = get_local_timezone()
-    if start_time.tzinfo != local_tz:
-        start_time = start_time.astimezone(local_tz)
-    if end_time.tzinfo != local_tz:
-        end_time = end_time.astimezone(local_tz)
-
-    # Get current time in local timezone for the vertical line
-    current_time = datetime.now(local_tz)
-
-    # Create enhanced title with date and twilight times
-    date_str = start_time.strftime('%Y-%m-%d')
-    start_time_str = start_time.strftime('%H:%M')
-    end_time_str = end_time.strftime('%H:%M')
-    enhanced_title = f"Object visibility {date_str} from {start_time_str} to {end_time_str}"
+    start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
+    current_time = datetime.now(UTC)
+    enhanced_title = (f"{title} · {start_time.astimezone(local_tz):%Y-%m-%d %H:%M %Z}"
+                      f" – {end_time.astimezone(local_tz):%Y-%m-%d %H:%M %Z}")
 
     # Create figure with settings for this chart only.
     # Avoid closing global figure state, which can remove other plots.
@@ -101,7 +82,8 @@ def plot_visibility_chart(objects, start_time, end_time, schedule=None, title="O
     ax = fig.add_subplot(111)
     
     # Get visibility periods and sort objects
-    sorted_objects = _get_sorted_objects_for_chart(objects, start_time, end_time, use_margins)
+    rows = _chart_rows(objects, start_time, end_time, use_margins)
+    sorted_objects = [obj for obj, _ in rows]
 
     # Setup plot with corrected timezone handling and enhanced title
     _setup_visibility_chart_axes(ax, enhanced_title, start_time, end_time, local_tz)
@@ -109,21 +91,18 @@ def plot_visibility_chart(objects, start_time, end_time, schedule=None, title="O
     # Add twilight observation window background
     _add_twilight_background(ax, start_time, end_time, len(sorted_objects))
 
-    # Create mapping for recommended objects and scheduled intervals (in local time)
+    # Create mapping for recommended objects and scheduled intervals (in UTC)
     recommended_objects = [obj for _, _, obj in schedule] if schedule else []
-    scheduled_intervals = {obj: (start.astimezone(local_tz), end.astimezone(local_tz))
-                           for start, end, obj in schedule} if schedule else {}
+    scheduled_intervals = {}
+    for start, end, target in schedule or []:
+        scheduled_intervals.setdefault(target, []).append(
+            (local_to_utc(start), local_to_utc(end))
+        )
 
-    # Plot BASE visibility periods
-    for i, obj in enumerate(sorted_objects):
-        _plot_object_visibility_bars(ax, i, obj, start_time, end_time,
-                                   recommended_objects, use_margins)
-
-    # OVERLAY the scheduled intervals with hatching
-    for i, obj in enumerate(sorted_objects):
-        if obj in scheduled_intervals:
-            _plot_scheduled_interval(ax, i, obj, scheduled_intervals[obj], 
-                                   start_time, end_time, use_margins)
+    for i, (obj, periods) in enumerate(rows):
+        _plot_object_visibility_bars(ax, i, obj, start_time, end_time, recommended_objects, periods)
+        for interval in scheduled_intervals.get(obj, []):
+            _plot_scheduled_interval(ax, i, interval, start_time, end_time, periods)
 
     # Add vertical line for current time if it's within the plot range
     if start_time <= current_time <= end_time:
@@ -131,14 +110,17 @@ def plot_visibility_chart(objects, start_time, end_time, schedule=None, title="O
                 color='red', linestyle='-', linewidth=2, label='Current Time')
 
     # Customize plot axes
-    _setup_object_labels(ax, sorted_objects)
+    # Keep group numbers consistent with the trajectory and grid order, even
+    # after sorting rows by the start of their visibility windows.
+    groups = [o for o in objects if getattr(o, 'is_mosaic_group', False)]
+    _setup_object_labels(ax, sorted_objects, {id(o): i for i, o in enumerate(groups, 1)})
     ax.grid(True, axis='x', alpha=GRID_ALPHA)
     
     # Add comprehensive legend
     _add_visibility_chart_legend(ax, schedule, sorted_objects)
     
     # Use full figure width
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.8 / fig.get_figheight(), 1, 1))
     
     return fig, ax
 
@@ -169,16 +151,10 @@ def create_mosaic_visibility_chart(groups, start_time, end_time):
     # Colors for different groups
     colors = ['red', 'blue', 'green', 'purple', 'orange', 'brown', 'pink', 'olive']
     
-    # Time axis (every 15 minutes)
-    time_points = []
-    current = start_time
-    while current <= end_time:
-        time_points.append(current)
-        current += timedelta(minutes=15)
-    
-    # Convert to hours from start for plotting
-    time_hours = [(t - start_time).total_seconds() / 3600 for t in time_points]
-    
+    local_tz = get_local_timezone()
+    start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
+    total_overlap_time = 0.0
+
     # Plot each mosaic group
     y_position = 0
     group_labels = []
@@ -202,33 +178,20 @@ def create_mosaic_visibility_chart(groups, start_time, end_time):
         
         # Plot overlap periods as horizontal bars
         for period_start, period_end in overlap_periods:
-            # Convert to hours from start
-            start_hours = (period_start - start_time).total_seconds() / 3600
-            duration_hours = (period_end - period_start).total_seconds() / 3600
-            
-            # Only plot if within time range
-            if start_hours < len(time_hours) and start_hours + duration_hours > 0:
-                ax.barh(y_position, duration_hours, left=start_hours, 
-                       height=0.6, color=color, alpha=0.7, 
-                       edgecolor='black', linewidth=0.5)
-        
+            begin = max(start_time, local_to_utc(period_start))
+            finish = min(end_time, local_to_utc(period_end))
+            if finish > begin:
+                total_overlap_time += (finish - begin).total_seconds() / 3600
+                ax.barh(y_position, finish - begin, left=begin,
+                        height=0.6, color=color, alpha=0.7,
+                        edgecolor='black', linewidth=0.5)
+
         y_position += 1
-    
-    # Setup axes
-    ax.set_xlim(0, time_hours[-1] if time_hours else 8)
+
+    _night_axis(ax, start_time, end_time, local_tz)
     ax.set_ylim(-0.5, len(groups) - 0.5)
-    
-    # X axis - time labels
-    hour_ticks = list(range(0, int(time_hours[-1]) + 1, 1)) if time_hours else [0]
-    hour_labels = []
-    for h in hour_ticks:
-        time_label = start_time + timedelta(hours=h)
-        hour_labels.append(time_label.strftime('%H:%M'))
-    
-    ax.set_xticks(hour_ticks)
-    ax.set_xticklabels(hour_labels)
-    ax.set_xlabel('Time (Local)', fontsize=12)
-    
+    ax.set_xlabel(f'Time ({local_tz})', fontsize=12)
+
     # Y axis
     ax.set_yticks(range(len(groups)))
     ax.set_yticklabels(group_labels)
@@ -240,12 +203,7 @@ def create_mosaic_visibility_chart(groups, start_time, end_time):
     
     # Title
     total_groups = len(groups)
-    total_overlap_time = sum(
-        sum((p[1] - p[0]).total_seconds() / 3600 for p in overlap_periods)
-        for _, overlap_periods in groups
-    )
-    
-    night_date = start_time.date()
+    night_date = start_time.astimezone(local_tz).date()
     ax.set_title(f'Mosaic Groups Visibility Chart - {night_date}\n'
                 f'{total_groups} groups, {total_overlap_time:.1f}h total observation time', 
                 fontsize=14, fontweight='bold', pad=20)
@@ -255,70 +213,56 @@ def create_mosaic_visibility_chart(groups, start_time, end_time):
 
 # Helper functions
 
-def _get_sorted_objects_for_chart(objects, start_time, end_time, use_margins):
-    """Get objects sorted by visibility start time for chart display"""
-    local_tz = get_local_timezone()
-    object_periods = []
-    
+def _night_axis(ax, start_time, end_time, tz):
+    """Locate ticks in elapsed time and label them in the observing zone.
+
+    Locating ticks in wall time skips one of the two autumn 02:00s. Stepping
+    through UTC half-hours retains both, skips nonexistent spring hours and
+    aligns to whole hours even for zones with fractional UTC offsets.
+    """
+    start = start_time.astimezone(tz)
+    end = end_time.astimezone(tz)
+    changes = start.utcoffset() != end.utcoffset()
+    cursor = start.replace(minute=0, second=0, microsecond=0).astimezone(UTC)
+    major, minor = [], []
+    while cursor <= end_time:
+        if cursor >= start_time:
+            ticks = major if cursor.astimezone(tz).minute == 0 else minor
+            ticks.append(cursor)
+        cursor += timedelta(minutes=30)
+    ax.set_xticks(major or [start])
+    ax.set_xticks(minor, minor=True)
+    ax.xaxis.set_major_formatter(mdates.DateFormatter('%H:%M\n%Z' if changes else '%H:%M', tz=tz))
+    ax.set_xlim(start_time, end_time)
+
+
+def _chart_rows(objects, start_time, end_time, use_margins):
+    """Reuse site-local planner windows and sort the earliest to the top."""
+    rows = []
+    start = utc_to_local(local_to_utc(start_time))
+    end = utc_to_local(local_to_utc(end_time))
     for obj in objects:
-        periods = find_visibility_window(obj, start_time, end_time, use_margins=use_margins)
+        periods = find_visibility_window(obj, start, end, use_margins=use_margins)
         if periods:
-            # Convert periods to local time
-            local_periods = [(p[0].astimezone(local_tz), p[1].astimezone(local_tz)) 
-                           for p in periods]
-            duration = calculate_visibility_duration(periods)
-            object_periods.append((obj, local_periods[0][0], duration))
-    
-    # Sort by start time (reverse order for chart display)
-    object_periods.sort(key=lambda x: x[1], reverse=True)
-    return [item[0] for item in object_periods]
+            rows.append((obj, [(local_to_utc(a), local_to_utc(b)) for a, b in periods]))
+    rows.sort(key=lambda item: item[1][0][0], reverse=True)
+    return rows
+
+
+def _get_sorted_objects_for_chart(objects, start_time, end_time, use_margins):
+    return [obj for obj, _ in _chart_rows(objects, start_time, end_time, use_margins)]
+
 
 def _setup_visibility_chart_axes(ax, title, start_time, end_time, tz):
-    """Setup axes for visibility chart with proper timezone handling"""
+    """Setup axes for visibility chart with proper timezone handling."""
     ax.set_title(title, fontsize=14, fontweight='bold')
-    ax.set_xlabel('Local Time', fontsize=12)
+    ax.set_xlabel(f'Local time ({tz})', fontsize=12)
     ax.set_ylabel('Objects', fontsize=12)
-    
-    # Ensure we're working with timezone-aware datetimes in the correct timezone
-    if start_time.tzinfo is None:
-        start_time = tz.localize(start_time)
-    else:
-        start_time = start_time.astimezone(tz)
-        
-    if end_time.tzinfo is None:
-        end_time = tz.localize(end_time)
-    else:
-        end_time = end_time.astimezone(tz)
-    
-    # Set axis limits directly with timezone-aware datetime objects
-    ax.set_xlim(start_time, end_time)
-    
-    # Force matplotlib to use the correct timezone by setting the converter
-    import matplotlib.dates as mdates
-    from matplotlib import units
-    
-    # Create a custom date formatter that respects the timezone
-    def custom_format_func(x, pos=None):
-        """Custom formatter that ensures timezone-aware formatting"""
-        # Fix: Use matplotlib's default num2date without tz parameter to avoid double conversion
-        dt = num2date(x)
-        # Convert to the correct timezone if needed
-        if dt.tzinfo != tz:
-            dt = dt.astimezone(tz)
-        return dt.strftime('%H:%M')
-    
-    # Apply the custom formatter
-    from matplotlib.ticker import FuncFormatter
-    ax.xaxis.set_major_formatter(FuncFormatter(custom_format_func))
-    
-    # Set locators
-    ax.xaxis.set_major_locator(mdates.HourLocator(interval=1, tz=tz))
-    ax.xaxis.set_minor_locator(mdates.MinuteLocator(interval=30, tz=tz))
+    _night_axis(ax, start_time, end_time, tz)
 
-def _plot_object_visibility_bars(ax, index, obj, start_time, end_time, recommended_objects, use_margins):
-    """Plot visibility bars for a single object (BASE LAYER)"""
-    local_tz = get_local_timezone()
-    periods = find_visibility_window(obj, start_time, end_time, use_margins=use_margins)
+
+def _plot_object_visibility_bars(ax, index, obj, start_time, end_time, recommended_objects, periods):
+    """Plot one base bar per visibility interval, with lunar overlays."""
 
     is_recommended = obj in recommended_objects
     has_sufficient_time = getattr(obj, 'sufficient_time', True)
@@ -332,16 +276,9 @@ def _plot_object_visibility_bars(ax, index, obj, start_time, end_time, recommend
     
     base_zorder = 5
 
-    # Ensure periods is not None before iterating
-    if periods is None:
-        periods = []
-
-    for period_start, period_end in periods:
-        local_start = period_start.astimezone(local_tz)
-        local_end = period_end.astimezone(local_tz)
-
-        plot_start = max(local_start, start_time)
-        plot_end = min(local_end, end_time)
+    for begin, finish in periods:
+        plot_start = max(begin, start_time)
+        plot_end = min(finish, end_time)
 
         if plot_start >= plot_end: 
             continue
@@ -360,18 +297,18 @@ def _plot_object_visibility_bars(ax, index, obj, start_time, end_time, recommend
                     moon_end = end_idx
                 elif isinstance(start_idx, int) and isinstance(end_idx, int):
                     # Convert indices to datetime (assuming 1-minute intervals)
-                    moon_start = period_start + timedelta(minutes=start_idx)
-                    moon_end = period_start + timedelta(minutes=end_idx)
+                    moon_start = begin + timedelta(minutes=start_idx)
+                    moon_end = begin + timedelta(minutes=end_idx)
                 else:
                     continue  # Skip invalid entries
                 
-                # Convert to local time
-                moon_start_local = moon_start.astimezone(local_tz)
-                moon_end_local = moon_end.astimezone(local_tz)
+                # Convert to elapsed time
+                moon_start_utc = local_to_utc(moon_start)
+                moon_end_utc = local_to_utc(moon_end)
                 
                 # Clip to plot boundaries
-                moon_plot_start = max(moon_start_local, plot_start)
-                moon_plot_end = min(moon_end_local, plot_end)
+                moon_plot_start = max(moon_start_utc, plot_start)
+                moon_plot_end = min(moon_end_utc, plot_end)
                 
                 if moon_plot_start < moon_plot_end:
                     # Use different colors for moon interference based on recommendation status
@@ -385,66 +322,41 @@ def _plot_object_visibility_bars(ax, index, obj, start_time, end_time, recommend
             ax.barh(index, plot_end - plot_start, left=plot_start, height=0.3,
                    alpha=alpha, color=color, zorder=base_zorder)
         
-        # Add time labels overlaid on the bar, but only if they differ from overall window boundaries
-        # Start time label (left side of bar) - only if different from overall start time
+        # Keep labels on opposite sides of short bars, including the longer
+        # zone-qualified labels in autumn's repeated hour.
+        short = (plot_end - plot_start) < (end_time - start_time) * 0.15
         if plot_start != start_time:
-            start_time_str = plot_start.strftime('%H:%M')
+            start_time_str = format_time(plot_start)
             ax.text(plot_start, index, start_time_str, 
-                    fontsize=8, ha='left', va='center', 
+                    fontsize=8, ha='right' if short else 'left', va='center',
                     color='black', weight='bold',
                     bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.9, edgecolor='none'),
                     zorder=10)
         
         # End time label (right side of bar) - only if different from overall end time
         if plot_end != end_time:
-            end_time_str = plot_end.strftime('%H:%M')
+            end_time_str = format_time(plot_end)
             ax.text(plot_end, index, end_time_str, 
-                    fontsize=8, ha='right', va='center', 
+                    fontsize=8, ha='left' if short else 'right', va='center',
                     color='black', weight='bold',
                     bbox=dict(boxstyle='round,pad=0.2', facecolor='white', alpha=0.9, edgecolor='none'),
                     zorder=10)
 
-def _plot_scheduled_interval(ax, index, obj, scheduled_interval, start_time, end_time, use_margins):
+def _plot_scheduled_interval(ax, index, scheduled_interval, start_time, end_time, periods):
     """Plot scheduled interval overlay with hatching"""
-    local_tz = get_local_timezone()
-    sched_start_local, sched_end_local = scheduled_interval
+    sched_start_utc, sched_end_utc = scheduled_interval
     
-    # Get the object's actual visibility periods
-    periods = find_visibility_window(obj, start_time, end_time, use_margins=use_margins)
-    if not periods:
-        return  # Skip if no visibility periods
-        
-    # Find the actual period that contains this scheduled time
-    containing_period = None
-    for p_start, p_end in periods:
-        local_p_start = p_start.astimezone(local_tz)
-        local_p_end = p_end.astimezone(local_tz)
-        
-        # Check if this period contains the scheduled interval
-        if (local_p_start <= sched_end_local and 
-            local_p_end >= sched_start_local):
-            containing_period = (local_p_start, local_p_end)
-            break
-            
-    if not containing_period:
-        return  # No containing period found
-        
-    # Ensure the scheduled interval is within bounds
-    plot_start = max(sched_start_local, start_time, containing_period[0])
-    plot_end = min(sched_end_local, end_time, containing_period[1])
-    
-    if plot_start < plot_end:  # Only plot if there's a non-zero duration
-        ax.barh(index, plot_end - plot_start, 
-                left=plot_start, 
-                height=0.35,  # Slightly taller than visibility bars
-                color='none',  # Make base transparent
-                edgecolor=SCHEDULED_COLOR,
-                hatch='///',  # Hashing pattern
-                linewidth=1.0,
-                alpha=0.9,
-                zorder=9)  # Above the base bars but below labels
+    # Clip each scheduled interval separately to avoid hatching visibility gaps.
+    for begin, finish in periods:
+        plot_start = max(sched_start_utc, start_time, begin)
+        plot_end = min(sched_end_utc, end_time, finish)
+        if plot_start < plot_end:
+            ax.barh(index, plot_end - plot_start, left=plot_start, height=0.35,
+                    color='none', edgecolor=SCHEDULED_COLOR, hatch='///',
+                    linewidth=1.0, alpha=0.9, zorder=9)
 
-def _setup_object_labels(ax, sorted_objects):
+
+def _setup_object_labels(ax, sorted_objects, group_numbers):
     """Setup Y-axis labels for objects"""
     ax.set_yticks(range(len(sorted_objects)))
     
@@ -455,10 +367,8 @@ def _setup_object_labels(ax, sorted_objects):
             # For mosaic groups, show abbreviated names of individual objects
             abbreviated_names = [get_abbreviated_name(individual_obj.name)
                                  for individual_obj in obj.objects]
-            if len(abbreviated_names) <= 3:
-                display_names.append(', '.join(abbreviated_names))
-            else:
-                display_names.append(f"{', '.join(abbreviated_names[:2])} +{len(abbreviated_names)-2}")
+            names = ', '.join(abbreviated_names)
+            display_names.append(f"G{group_numbers[id(obj)]:02d} · {names}")
         else:
             # For individual objects, use the standard abbreviated name
             display_names.append(get_abbreviated_name(obj.name))
@@ -496,7 +406,10 @@ def _add_visibility_chart_legend(ax, schedule, sorted_objects):
     
     # Add the legend
     if legend_handles:
-        ax.legend(handles=legend_handles, loc='lower left', fontsize=10)
+        legend = ax.legend(handles=legend_handles, loc='lower center',
+                           bbox_transform=ax.figure.transFigure,
+                           bbox_to_anchor=(0.5, 0.003), ncol=3, fontsize=10)
+        legend.set_in_layout(False)
 
 def _add_twilight_background(ax, start_time, end_time, num_objects):
     """Add a subtle background to show the full twilight observation window"""

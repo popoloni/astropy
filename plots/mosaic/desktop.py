@@ -11,15 +11,16 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as patches
 from matplotlib.patches import Rectangle, Ellipse
 import numpy as np
-import pytz
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 # Import required functions and constants
 from plots.base import setup_altaz_plot
 from plots.trajectory.desktop import plot_moon_trajectory, plot_moon_trajectory_no_legend
 from astronomy import (
-    calculate_altaz, calculate_sun_position, is_visible, utc_to_local
+    calculate_altaz, calculate_sun_position, is_visible, utc_to_local, local_to_utc,
+    calculate_visibility_duration, format_time
 )
+from astronomy.visibility import get_twilight_angle
 from config.settings import (
     MIN_ALT, MAX_ALT, MIN_AZ, MAX_AZ, GRID_ALPHA
 )
@@ -29,12 +30,14 @@ from plots.utils.common import (
     azimuth_to_display_x,
     transform_azimuths_for_display,
     circular_mean_degrees,
+    hour_marker_format,
+    finalize_plot_legend,
     split_trajectory_by_azimuth_wrap
 )
 
 # Desktop mosaic plotting constants
 DESKTOP_FIGURE_SIZE = (15, 10)
-DESKTOP_GRID_FIGURE_SIZE = (16, 6)
+DESKTOP_GRID_FIGURE_SIZE = (16, 4.5)
 FOV_ALPHA = 0.3
 FOV_SMALL_ALPHA = 0.15
 LABEL_FONT_SIZE = 8
@@ -110,7 +113,8 @@ def calculate_group_center_position(group, time):
         return sum(altitudes) / len(altitudes), mean_az
     return None, None
 
-def plot_mosaic_group_trajectory(ax, group, start_time, end_time, group_color, group_number, show_labels=True, use_margins=True):
+def plot_mosaic_group_trajectory(ax, group, start_time, end_time, group_color, group_number,
+                                 show_labels=True, use_margins=True, *, compact=False):
     """
     Plot trajectory for a mosaic group with special visual indicators.
     
@@ -140,8 +144,13 @@ def plot_mosaic_group_trajectory(ax, group, start_time, end_time, group_color, g
     
     # Handle both MosaicGroup and list of objects
     objects = group.objects if hasattr(group, 'objects') else group
-    overlap_periods = group.overlap_periods if hasattr(group, 'overlap_periods') else []
-    
+    start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
+    hour_format = hour_marker_format(start_time, end_time)
+    twilight = get_twilight_angle()
+    # Display each member only during the group's simultaneous visibility.
+    windows = [(max(start_time, local_to_utc(a)), min(end_time, local_to_utc(b)))
+               for a, b in getattr(group, 'overlap_periods', [(start_time, end_time)])]
+
     # Plot individual object trajectories
     existing_positions = []
     
@@ -153,38 +162,22 @@ def plot_mosaic_group_trajectory(ax, group, start_time, end_time, group_color, g
         hour_alts = []
         hour_azs = []
         
-        # Ensure times are in UTC for calculations
-        if start_time.tzinfo != pytz.UTC:
-            start_time = start_time.astimezone(pytz.UTC)
-        if end_time.tzinfo != pytz.UTC:
-            end_time = end_time.astimezone(pytz.UTC)
-        
-        current_time = start_time
-        while current_time <= end_time:
-            alt, az = calculate_altaz(obj, current_time)
-            
-            # Check sun position for twilight-aware plotting
-            sun_alt, _ = calculate_sun_position(current_time)
-            from astronomy.visibility import get_twilight_angle
-            is_dark_enough = sun_alt < get_twilight_angle()
-            
-            # Visibility check with optional extended margins, wrap-safe in azimuth
-            margin = 5 if use_margins else 0
-            _az_ok = (az >= MIN_AZ - margin or az <= MAX_AZ + margin) if MIN_AZ > MAX_AZ else (MIN_AZ - margin <= az <= MAX_AZ + margin)
-            if (MIN_ALT - margin <= alt <= MAX_ALT + margin and _az_ok and is_dark_enough):
-                times.append(current_time)
-                alts.append(alt)
-                azs.append(az)
-                
-                # Convert to local time for display
-                local_time = utc_to_local(current_time)
-                if local_time.minute == 0:
-                    hour_times.append(local_time)
-                    hour_alts.append(alt)
-                    hour_azs.append(az)
-                    
-            current_time += timedelta(minutes=1)
-        
+        for begin, finish in windows:
+            current_time = begin
+            while current_time < finish:
+                alt, az = calculate_altaz(obj, current_time)
+                if (is_visible(alt, az, use_margins=use_margins)
+                        and calculate_sun_position(current_time)[0] < twilight):
+                    times.append(current_time)
+                    alts.append(alt)
+                    azs.append(az)
+                    local_time = utc_to_local(current_time)
+                    if local_time.minute == 0:
+                        hour_times.append(local_time)
+                        hour_alts.append(alt)
+                        hour_azs.append(az)
+                current_time += timedelta(minutes=1)
+
         if azs:
             # Use different line styles for objects in the same group
             line_styles = ['-', '--', '-.', ':']
@@ -192,21 +185,35 @@ def plot_mosaic_group_trajectory(ax, group, start_time, end_time, group_color, g
             
             # Plot trajectory split around azimuth wrap boundaries
             label = f'Group {group_number}: {get_abbreviated_name(obj.name)}' if show_labels else None
+            if compact and show_labels:
+                label = f'Group {group_number:02d}' if i == 0 else None
             plot_azs = transform_azimuths_for_display(azs, MIN_AZ, MAX_AZ)
             plot_hour_azs = transform_azimuths_for_display(hour_azs, MIN_AZ, MAX_AZ)
 
-            segments = split_trajectory_by_azimuth_wrap(plot_azs, alts)
+            segments = split_trajectory_by_azimuth_wrap(plot_azs, alts, times=times)
             for seg_idx, (seg_az, seg_alt) in enumerate(segments):
                 ax.plot(seg_az, seg_alt, line_style, color=group_color, linewidth=2,
                        alpha=0.8, label=label if seg_idx == 0 else None)
             
+            # Crowded overview charts use a single reference per group.
+            # The detail grid lists all members and exact overlap windows.
+            if compact:
+                if i == 0:
+                    ax.plot(plot_hour_azs, hour_alts, 'o', color=group_color, markersize=3)
+                    if show_labels:
+                        mid = len(plot_azs) // 2
+                        ax.annotate(f'G{group_number:02d}', (plot_azs[mid], alts[mid]),
+                                    color=group_color, fontsize=8, fontweight='bold',
+                                    bbox=dict(facecolor='white', alpha=0.8, edgecolor='none'))
+                continue
+
             # Add hour markers (reduce frequency for smaller plots)
             marker_freq = 2 if not show_labels else 1  # Every 2 hours for small plots
             for j, (t, az, alt) in enumerate(zip(hour_times, plot_hour_azs, hour_alts)):
                 if j % marker_freq == 0:
                     ax.plot(az, alt, 'o', color=group_color, markersize=4 if not show_labels else 6, zorder=3)
                     if show_labels:
-                        ax.annotate(f'{t.hour:02d}h', 
+                        ax.annotate(t.strftime(hour_format),
                                    (az, alt),
                                    xytext=(5, 5),
                                    textcoords='offset points',
@@ -257,16 +264,15 @@ def plot_mosaic_fov_at_optimal_time(ax, group, overlap_periods, group_color, sma
         return
     
     # Find the middle of the longest overlap period
-    longest_period = max(overlap_periods, key=lambda p: (p[1] - p[0]).total_seconds())
-    mid_time = longest_period[0] + (longest_period[1] - longest_period[0]) / 2
+    mid_time = _optimal_time(overlap_periods)
     
     # Calculate the center position of the group at this time
     center_alt, center_az = calculate_group_center_position(group, mid_time)
     
     if center_alt is not None and center_az is not None:
-        center_az = azimuth_to_display_x(center_az, MIN_AZ, MAX_AZ)
-        # Plot the mosaic FOV indicator
+        # plot_mosaic_fov_indicator transforms the azimuth itself.
         if small_plot:
+            center_az = azimuth_to_display_x(center_az, MIN_AZ, MAX_AZ)
             # Simplified FOV indicator for small plots
             fov_patch = Ellipse((center_az, center_alt), MOSAIC_FOV_WIDTH, MOSAIC_FOV_HEIGHT,
                                facecolor=group_color, edgecolor=group_color, alpha=FOV_SMALL_ALPHA,
@@ -277,7 +283,14 @@ def plot_mosaic_fov_at_optimal_time(ax, group, overlap_periods, group_color, sma
                                     MOSAIC_FOV_WIDTH, MOSAIC_FOV_HEIGHT, 
                                     color=group_color, alpha=FOV_ALPHA)
 
-def create_mosaic_trajectory_plot(groups, start_time, end_time):
+def _optimal_time(overlap_periods):
+    """Midpoint of the longest uninterrupted overlap on the elapsed timeline."""
+    windows = [(local_to_utc(a), local_to_utc(b)) for a, b in overlap_periods]
+    begin, finish = max(windows, key=lambda period: period[1] - period[0])
+    return utc_to_local(begin + (finish - begin) / 2)
+
+
+def create_mosaic_trajectory_plot(groups, start_time, end_time, use_margins=True):
     """
     Create a trajectory plot specifically for mosaic groups.
     
@@ -307,12 +320,13 @@ def create_mosaic_trajectory_plot(groups, start_time, end_time):
     fig.set_size_inches(DESKTOP_FIGURE_SIZE)
     
     # Plot moon trajectory
-    plot_moon_trajectory(ax, start_time, end_time)
+    plot_moon_trajectory(ax, start_time, end_time, use_margins=use_margins)
     
     # Define colors for different groups
     colors = ['red', 'blue', 'green', 'purple', 'orange', 'brown', 'pink', 'olive']
     
     # Plot each mosaic group
+    compact = sum(len(getattr(g, 'objects', g)) for g in groups) > 15
     for i, group in enumerate(groups):
         group_color = colors[i % len(colors)]
         group_number = i + 1
@@ -324,34 +338,23 @@ def create_mosaic_trajectory_plot(groups, start_time, end_time):
         
         # Plot trajectories for this group
         plot_mosaic_group_trajectory(ax, group, start_time, end_time, 
-                        group_color, group_number, show_labels=True)
+                        group_color, group_number, show_labels=True, use_margins=use_margins,
+                        compact=compact)
         
         # Plot FOV indicator at optimal time
-        plot_mosaic_fov_at_optimal_time(ax, group, overlap_periods, group_color, small_plot=False)
+        plot_mosaic_fov_at_optimal_time(ax, group, overlap_periods, group_color, small_plot=compact)
     
     # Customize the plot
-    night_date = start_time.date()
+    night_date = utc_to_local(local_to_utc(start_time)).date()
     plt.title(f'Mosaic Group Trajectories - {night_date}\n{SCOPE_NAME} (Mosaic FOV: {MOSAIC_FOV_WIDTH}° × {MOSAIC_FOV_HEIGHT}°)', 
               fontsize=TITLE_FONT_SIZE, fontweight='bold')
     
-    # Create custom legend
-    handles, labels = ax.get_legend_handles_labels()
-    
-    # Sort legend by group number
-    sorted_items = sorted(zip(handles, labels), key=lambda x: x[1])
-    sorted_handles, sorted_labels = zip(*sorted_items) if sorted_items else ([], [])
-    
-    # Add legend
-    ax.legend(sorted_handles, sorted_labels,
-             bbox_to_anchor=(1.02, 1),
-             loc='upper left',
-             borderaxespad=0,
-             title='Mosaic Groups')
-    
-    plt.tight_layout()
+    # setup_altaz_plot uses a fixed GridSpec, so reserve the legend space
+    # directly instead of applying an incompatible tight_layout pass.
+    finalize_plot_legend(ax, title='Mosaic Groups')
     return fig, ax
 
-def create_mosaic_grid_plot(groups, start_time, end_time):
+def create_mosaic_grid_plot(groups, start_time, end_time, use_margins=True):
     """
     Create a grid of individual mosaic plots without legends to maximize space.
     
@@ -404,15 +407,16 @@ def create_mosaic_grid_plot(groups, start_time, end_time):
         group_number = i + 1
         
         # Setup this subplot
-        configure_azimuth_axis(ax, MIN_AZ, MAX_AZ, margin=0, use_cardinals=True)
-        ax.set_ylim(MIN_ALT, MAX_ALT)
+        margin = 5 if use_margins else 0
+        configure_azimuth_axis(ax, MIN_AZ, MAX_AZ, margin=margin, use_cardinals=True)
+        ax.set_ylim(MIN_ALT - margin, MAX_ALT + margin)
         ax.set_xlabel('Azimuth (degrees)', fontsize=10)
         ax.set_ylabel('Altitude (degrees)', fontsize=10)
         ax.grid(True, alpha=GRID_ALPHA)
         ax.tick_params(labelsize=9)
         
         # Plot moon trajectory (simplified)
-        plot_moon_trajectory_no_legend(ax, start_time, end_time)
+        plot_moon_trajectory_no_legend(ax, start_time, end_time, use_margins=use_margins)
         
         # Get overlap periods and objects
         overlap_periods = group.overlap_periods if hasattr(group, 'overlap_periods') else []
@@ -420,14 +424,14 @@ def create_mosaic_grid_plot(groups, start_time, end_time):
         
         # Plot this group
         plot_mosaic_group_trajectory(ax, group, start_time, end_time, 
-                        group_color, group_number, show_labels=False)
+                        group_color, group_number, show_labels=False, use_margins=use_margins)
         
         # Plot FOV indicator
         plot_mosaic_fov_at_optimal_time(ax, group, overlap_periods, group_color, small_plot=True)
         
         # Add group title and info
         group_names = [get_abbreviated_name(obj.name) for obj in objects]
-        total_time = sum((p[1] - p[0]).total_seconds() / 3600 for p in overlap_periods)
+        total_time = calculate_visibility_duration(overlap_periods)
         
         title = f"Group {group_number}: {', '.join(group_names)}\n{total_time:.1f}h overlap"
         ax.set_title(title, fontsize=10, fontweight='bold', pad=10)
@@ -435,7 +439,7 @@ def create_mosaic_grid_plot(groups, start_time, end_time):
         # Add timing text in corner
         timing_text = ""
         for period_start, period_end in overlap_periods:
-            timing_text += f"{period_start.strftime('%H:%M')}-{period_end.strftime('%H:%M')} "
+            timing_text += f"{format_time(period_start)}–{format_time(period_end)} "
         
         if timing_text:
             ax.text(0.02, 0.98, timing_text.strip(), transform=ax.transAxes,
@@ -447,8 +451,9 @@ def create_mosaic_grid_plot(groups, start_time, end_time):
         axes[i].set_visible(False)
     
     # Overall title
-    fig.suptitle(f'Mosaic Groups Detail - {start_time.date()}\n{SCOPE_NAME} Mosaic FOV: {MOSAIC_FOV_WIDTH}° × {MOSAIC_FOV_HEIGHT}°', 
-                fontsize=GRID_TITLE_FONT_SIZE, fontweight='bold')
+    fig.suptitle(f'Mosaic Groups Detail - {utc_to_local(local_to_utc(start_time)).date()}\n{SCOPE_NAME} Mosaic FOV: {MOSAIC_FOV_WIDTH}° × {MOSAIC_FOV_HEIGHT}°',
+                fontsize=GRID_TITLE_FONT_SIZE, fontweight='bold',
+                y=1 - 0.1 / fig.get_figheight())
     
     plt.tight_layout()
     return fig, axes
@@ -480,12 +485,11 @@ def analyze_group_visibility_overlap(groups, start_time, end_time):
         overlap_periods = group.overlap_periods if hasattr(group, 'overlap_periods') else []
         
         # Calculate total overlap time
-        total_overlap_hours = sum((p[1] - p[0]).total_seconds() / 3600 for p in overlap_periods)
+        total_overlap_hours = calculate_visibility_duration(overlap_periods)
         
         # Find optimal observation time (center of longest period)
         if overlap_periods:
-            longest_period = max(overlap_periods, key=lambda p: (p[1] - p[0]).total_seconds())
-            optimal_time = longest_period[0] + (longest_period[1] - longest_period[0]) / 2
+            optimal_time = _optimal_time(overlap_periods)
             center_alt, center_az = calculate_group_center_position(group, optimal_time)
         else:
             optimal_time = None
@@ -542,6 +546,7 @@ def create_mosaic_summary_plot(groups, start_time, end_time, analysis_results=No
         
         if center_alt is not None and center_az is not None:
             # Plot FOV indicator
+            center_az = azimuth_to_display_x(center_az, MIN_AZ, MAX_AZ)
             fov_patch = Ellipse((center_az, center_alt), MOSAIC_FOV_WIDTH, MOSAIC_FOV_HEIGHT,
                                facecolor=group_color, edgecolor=group_color, alpha=0.4,
                                linestyle='-', linewidth=2, 
@@ -554,12 +559,10 @@ def create_mosaic_summary_plot(groups, start_time, end_time, analysis_results=No
                    color='white', zorder=20)
     
     # Customize the plot
-    night_date = start_time.date()
+    night_date = utc_to_local(local_to_utc(start_time)).date()
     plt.title(f'Mosaic Groups Summary - {night_date}\n{SCOPE_NAME} (Mosaic FOV: {MOSAIC_FOV_WIDTH}° × {MOSAIC_FOV_HEIGHT}°)', 
               fontsize=TITLE_FONT_SIZE, fontweight='bold')
     
     # Add legend
-    ax.legend(bbox_to_anchor=(1.02, 1), loc='upper left', borderaxespad=0, title='Mosaic Groups')
-    
-    plt.tight_layout()
+    finalize_plot_legend(ax, title='Mosaic Groups')
     return fig, ax 

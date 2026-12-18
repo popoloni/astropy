@@ -42304,7 +42304,7 @@
 		},
 		"magnitude": 11.1,
 		"category": "cluster-open",
-		"catalogId": "M24"
+		"catalogId": "NGC6603"
 	},
 	{
 		"idNgc": "6605",
@@ -55175,8 +55175,8 @@
 	{
 		"idIc": "361",
 		"commonName": "IC 361",
-		"ra": 64.73583333333333,
-		"de": 15.96861111111111,
+		"ra": 64.73125,
+		"de": 58.2525,
 		"ellipse": {
 			"a": 0.136,
 			"b": 0.136,

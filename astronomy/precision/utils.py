@@ -8,7 +8,7 @@ including decorators, caching, error handling, and mathematical utilities.
 import math
 import functools
 import logging
-import pytz
+from ..time_utils import as_utc
 from datetime import datetime
 from typing import Any, Callable, Optional, Union
 from .config import get_performance_config, log_precision_fallback
@@ -75,10 +75,7 @@ def calculate_julian_date(dt: datetime) -> float:
         Julian Date as float
     """
     # Ensure we have a timezone-aware datetime
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
+    dt = as_utc(dt)
     
     # Extract date components
     year = dt.year
@@ -99,7 +96,7 @@ def calculate_julian_date(dt: datetime) -> float:
     b = 2 - a + (a // 4)
     
     # Julian Day Number at 0h UT
-    jdn = int(365.25 * (year + 4716)) + int(30.6001 * (month + 1)) + day + b - 1524
+    jdn = int(365.25 * (year + 4716)) + int(30.6001 * (month + 1)) + day + b - 1524.5
     
     # Add fractional day
     fractional_day = (hour + minute/60.0 + (second + microsecond/1e6)/3600.0) / 24.0

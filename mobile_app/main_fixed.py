@@ -7,11 +7,18 @@ Real mobile app with working backend integration
 import os
 import sys
 from datetime import datetime, timedelta
-import subprocess
+from importlib.util import find_spec
 
 # Add parent directory to path
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Older shortcuts may still launch this file from Pythonista or Juno.
+if __name__ == '__main__' and find_spec('kivy') is None:
+    from mobile_app.ios_app import run
+    run()
+    raise SystemExit(0)
+
+import subprocess
 # Kivy imports
 from kivy.app import App
 from kivy.uix.boxlayout import BoxLayout

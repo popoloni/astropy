@@ -6,10 +6,11 @@ with configurable precision modes and graceful fallback capabilities.
 """
 
 import math
-import pytz
+from datetime import datetime, time, timedelta
+from functools import lru_cache
 import logging
 from typing import Optional, Dict, Any, Union, List, Tuple
-from .time_utils import calculate_julian_date
+from .time_utils import UTC, as_utc, calculate_julian_date, get_local_timezone, localize
 
 # Set up logger for this module
 logger = logging.getLogger(__name__)
@@ -32,8 +33,11 @@ try:
     from .precision.atmospheric import apply_atmospheric_refraction
     PRECISION_AVAILABLE = True
 except ImportError as e:
-    logging.warning(f"High-precision modules not available: {e}")
+    logger.debug("High-precision modules not available: %s", e)
     PRECISION_AVAILABLE = False
+
+    def _get_effective_precision_mode(precision_mode):
+        return 'standard'
 
 
 def calculate_lst(dt, observer_lon: float, precision_mode: Optional[str] = None) -> float:
@@ -53,7 +57,7 @@ def calculate_lst(dt, observer_lon: float, precision_mode: Optional[str] = None)
         try:
             # Convert longitude from radians to degrees for high-precision function
             observer_lon_deg = math.degrees(observer_lon)
-            lst_hours = calculate_high_precision_lst(dt, observer_lon_deg)
+            lst_hours = calculate_high_precision_lst(as_utc(dt), observer_lon_deg)
             # Convert from hours to radians
             return (lst_hours * 15.0 * math.pi / 180.0) % (2 * math.pi)
         except Exception as e:
@@ -61,15 +65,12 @@ def calculate_lst(dt, observer_lon: float, precision_mode: Optional[str] = None)
                 log_precision_fallback('LST', e)
     
     # Standard implementation (original code)
-    return _calculate_standard_lst(dt, observer_lon)
+    return _calculate_standard_lst(as_utc(dt), observer_lon)
 
+
+@lru_cache(maxsize=2048)
 def _calculate_standard_lst(dt, observer_lon: float) -> float:
-    """Standard Local Sidereal Time calculation (original implementation)"""
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
-        
+    """Mean sidereal time, keyed by UTC and longitude for repeated tracks."""
     jd = calculate_julian_date(dt)
     t = (jd - 2451545.0) / 36525
     
@@ -80,235 +81,124 @@ def _calculate_standard_lst(dt, observer_lon: float) -> float:
     return lst % (2 * math.pi)
 
 
+def _horizontal_coordinates(ra, dec, latitude, lst):
+    """Horizontal degrees from equatorial radians, north = 0°, east = 90°."""
+    hour_angle = lst - ra
+    sin_lat, cos_lat = math.sin(latitude), math.cos(latitude)
+    sin_dec, cos_dec = math.sin(dec), math.cos(dec)
+    equator = cos_dec * math.cos(hour_angle)
+    up = sin_dec * sin_lat + equator * cos_lat
+    north = sin_dec * cos_lat - equator * sin_lat
+    east = -cos_dec * math.sin(hour_angle)
+    alt = math.asin(max(-1.0, min(1.0, up)))
+    az = math.atan2(east, north) if abs(north) + abs(east) > 1e-12 else 0.0
+    return math.degrees(alt), math.degrees(az) % 360.0
+
+
 def calculate_sun_position(dt, precision_mode: Optional[str] = None) -> tuple:
-    """
-    Calculate Sun's position with configurable precision
-    
-    Args:
-        dt: Datetime object (UTC)
-        precision_mode: Override precision mode ('standard', 'high', 'auto', None)
-        
-    Returns:
-        (altitude, azimuth) tuple in degrees
-    """
-    # Try high-precision calculation if available and enabled
-    if PRECISION_AVAILABLE and should_use_high_precision(precision_mode):
+    """Geometric Sun altitude and azimuth in degrees at the active site."""
+    from config.settings import OBSERVER
+    high = PRECISION_AVAILABLE and should_use_high_precision(precision_mode)
+    return _solar_position(as_utc(dt), OBSERVER.lat, OBSERVER.lon, high)
+
+
+@lru_cache(maxsize=2048)
+def _solar_position(dt, latitude, longitude, high):
+    """Compute each solar sample only once for all targets at the same site."""
+    if high:
         try:
-            # Get high-precision RA/Dec coordinates
-            sun_coords = calculate_high_precision_sun_position(dt)
-            # Convert to alt/az for backward compatibility
-            return _convert_radec_to_altaz(sun_coords['ra'], sun_coords['dec'], dt)
-        except Exception as e:
-            if PRECISION_AVAILABLE:
-                log_precision_fallback('sun_position', e)
-    
-    # Standard implementation (original code)
-    return _calculate_standard_sun_position(dt)
+            # The auxiliary ephemeris returns the true geometric ecliptic
+            # longitude in mean equatorial coordinates, so include light
+            # aberration, nutation and the offset of the true equinox.
+            coords = calculate_high_precision_sun_position(dt + timedelta(seconds=69.184))
+            ra, dec = math.radians(coords['ra']), math.radians(coords['dec'])
+            psi, eps, deps = _nutation(calculate_julian_date(dt)-2451545.)
+            x = math.cos(ra)*math.cos(dec)
+            y, z = _rotate(math.sin(ra)*math.cos(dec), math.sin(dec), -eps)
+            radius = coords['distance']
+            x, y = _rotate(x, y, psi - math.radians(20.49/3600)/radius)
+            y, z = _rotate(y, z, eps+deps)
+            lst = calculate_lst(dt, longitude, 'high') + psi*math.cos(eps+deps)
+            alt, az = _horizontal_coordinates(
+                math.atan2(y,x), math.atan2(z, math.hypot(x,y)), latitude, lst)
+            return alt - 8.794/3600*math.cos(math.radians(alt))/radius, az
+        except Exception as exc:
+            log_precision_fallback('sun_position', exc)
 
-def _convert_radec_to_altaz(ra_deg: float, dec_deg: float, dt) -> tuple:
-    """Convert RA/Dec coordinates to altitude/azimuth"""
-    # Import here to avoid circular imports
-    from config.settings import OBSERVER
-    
-    # Convert to radians
-    ra_rad = math.radians(ra_deg)
-    dec_rad = math.radians(dec_deg)
-    
-    # Get local sidereal time
-    lst = calculate_lst(dt, OBSERVER.lon)
-    
-    # Calculate hour angle
-    ha = lst - ra_rad
-    
-    # Convert to local horizontal coordinates
-    lat_rad = OBSERVER.lat
-    
-    # Calculate altitude
-    sin_alt = (math.sin(dec_rad) * math.sin(lat_rad) + 
-               math.cos(dec_rad) * math.cos(lat_rad) * math.cos(ha))
-    alt = math.asin(sin_alt)
-    
-    # Calculate azimuth
-    cos_az = (math.sin(dec_rad) - math.sin(alt) * math.sin(lat_rad)) / (
-              math.cos(alt) * math.cos(lat_rad))
-    cos_az = min(1, max(-1, cos_az))  # Clamp to valid range
-    az = math.acos(cos_az)
-    
-    # Adjust azimuth for correct quadrant
-    if math.sin(ha) > 0:
-        az = 2 * math.pi - az
-    
-    return math.degrees(alt), math.degrees(az)
+    n = calculate_julian_date(dt) - 2451545.0
+    lon = _sun_longitude(n)
+    epsilon = math.radians(23.439 - 0.00000036 * n)
+    ra = math.atan2(math.cos(epsilon) * math.sin(lon), math.cos(lon))
+    dec = math.asin(math.sin(epsilon) * math.sin(lon))
+    alt, az = _horizontal_coordinates(ra, dec, latitude, _calculate_standard_lst(dt, longitude))
+    # Solar horizontal parallax approaches 8.8 arcseconds at the horizon.
+    return alt - 8.794/3600*math.cos(math.radians(alt)), az
 
-def _calculate_standard_sun_position(dt) -> tuple:
-    """Standard sun position calculation (original implementation)"""
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
-    
-    jd = calculate_julian_date(dt)
-    n = jd - 2451545.0
-    
-    L = math.radians((280.460 + 0.9856474 * n) % 360)
-    g = math.radians((357.528 + 0.9856003 * n) % 360)
-    
-    lambda_sun = L + math.radians(1.915) * math.sin(g) + math.radians(0.020) * math.sin(2 * g)
-    
-    epsilon = math.radians(23.439 - 0.0000004 * n)
-    
-    ra = math.atan2(math.cos(epsilon) * math.sin(lambda_sun), math.cos(lambda_sun))
-    dec = math.asin(math.sin(epsilon) * math.sin(lambda_sun))
-    
-    # Import here to avoid circular imports during refactoring
-    from config.settings import OBSERVER
-    
-    ha = calculate_lst(dt, OBSERVER.lon) - ra
-    
-    sin_alt = (math.sin(dec) * math.sin(OBSERVER.lat) + 
-               math.cos(dec) * math.cos(OBSERVER.lat) * math.cos(ha))
-    alt = math.asin(sin_alt)
-    
-    cos_az = (math.sin(dec) - math.sin(alt) * math.sin(OBSERVER.lat)) / (
-              math.cos(alt) * math.cos(OBSERVER.lat))
-    cos_az = min(1, max(-1, cos_az))
-    az = math.acos(cos_az)
-    
-    if math.sin(ha) > 0:
-        az = 2 * math.pi - az
-        
-    return math.degrees(alt), math.degrees(az)
+
+def _sun_longitude(n):
+    """USNO approximate ecliptic longitude in radians for days since J2000."""
+    mean_lon = math.radians((280.459 + 0.98564736 * n) % 360)
+    g = math.radians((357.529 + 0.98560028 * n) % 360)
+    return mean_lon + math.radians(1.915 * math.sin(g) + 0.020 * math.sin(2 * g))
+
+
+@lru_cache(maxsize=2048)
+def _catalog_position(ra, dec, name, day):
+    """Precess a J2000 target once per UTC day. Also approximate daily aberration and nutation."""
+    epoch = datetime.combine(day, time(12), tzinfo=UTC)
+    ra, dec = validate_catalog_coordinates(ra, dec, name)
+    ra, dec = apply_proper_motion_correction(ra, dec, epoch, name)
+    ra, dec = apply_precession_correction(ra, dec, epoch)
+    # First-order annual aberration using the velocity direction of Earth.
+    # Work in Cartesian coordinates to remain well conditioned near the poles.
+    days = calculate_julian_date(epoch) - 2451545.0
+    psi, eps, deps = _nutation(days)
+    sun = _sun_longitude(days)
+    k = math.radians(20.49552 / 3600)
+    x = math.cos(ra)*math.cos(dec) + k*math.sin(sun)
+    v = -k * math.cos(sun)
+    y = math.sin(ra)*math.cos(dec) + v*math.cos(eps)
+    z = math.sin(dec) + v*math.sin(eps)
+    # Rotate through the ecliptic to the true equator, then subtract
+    # the equation of the equinoxes because calculate_lst returns GMST.
+    y, z = _rotate(y, z, -eps)
+    x, y = _rotate(x, y, psi)
+    y, z = _rotate(y, z, eps + deps)
+    return (math.atan2(y, x)-psi*math.cos(eps+deps)) % math.tau, math.atan2(z, math.hypot(x, y))
+
+
+def _rotate(x, y, a):
+    c, s = math.cos(a), math.sin(a)
+    return c*x - s*y, s*x + c*y
+
+
+@lru_cache(maxsize=256)
+def _nutation(days):
+    """Four dominant nutation terms. Return dψ, mean ε and dε in radians."""
+    t = days / 36525
+    node = math.radians(125.04452 - 1934.136261*t)
+    sun2 = math.radians(2*(280.4665 + 36000.7698*t))
+    moon2 = math.radians(2*(218.3165 + 481267.8813*t))
+    dpsi = (-17.20*math.sin(node) - 1.32*math.sin(sun2)
+            - 0.23*math.sin(moon2) + 0.21*math.sin(2*node))
+    deps = (9.20*math.cos(node) + 0.57*math.cos(sun2)
+            + 0.10*math.cos(moon2) - 0.09*math.cos(2*node))
+    return math.radians(dpsi/3600), math.radians(23.43929111-0.013004167*t), math.radians(deps/3600)
 
 
 def calculate_altaz(obj, dt):
-    """
-    Calculate altitude and azimuth for an object with improved accuracy
-    
-    MAJOR FIXES IMPLEMENTED:
-    - Fixed azimuth calculation systematic errors (corrected spherical trigonometry)
-    - Added proper motion corrections for bright stars
-    - Enhanced atmospheric modeling for low-altitude objects
-    - Catalog coordinate validation and epoch handling
-    - Improved coordinate system transformations
-    
-    Args:
-        obj: CelestialObject with ra and dec in radians
-        dt: datetime object (will be converted to UTC)
-        
-    Returns:
-        (altitude, azimuth) tuple in degrees
-    """
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
-    
-    # Import here to avoid circular imports during refactoring
+    """Return apparent altitude and north-through-east azimuth in degrees."""
     from config.settings import OBSERVER
-    
-    # Try using high-precision coordinate transformation if available
-    # NOTE: High-precision mode temporarily disabled until azimuth formula is fixed there
-    # if PRECISION_AVAILABLE and should_use_high_precision():
-    #     try:
-    #         from .precision.high_precision import calculate_precise_altaz
-    #         
-    #         # Use high-precision transformation
-    #         result = calculate_precise_altaz(
-    #             dt, OBSERVER.lat, OBSERVER.lon, 
-    #             obj.ra, obj.dec, include_refraction=True
-    #         )
-    #         # Convert from radians to degrees
-    #         return math.degrees(result['altitude']), math.degrees(result['azimuth'])
-    #     except Exception as e:
-    #         # Fall back to improved standard calculation
-    #         if PRECISION_AVAILABLE:
-    #             log_precision_fallback('calculate_altaz', e)
-    
-    # ENHANCED COORDINATE PROCESSING PIPELINE
-    
-    # ENHANCED COORDINATE PROCESSING PIPELINE
-    
-    # Step 1: Validate and correct catalog coordinates
-    ra_input, dec_input = validate_catalog_coordinates(obj.ra, obj.dec, obj)
-    
-    # Step 2: Apply proper motion corrections for bright stars
-    ra_corrected, dec_corrected = apply_proper_motion_correction(ra_input, dec_input, dt, obj)
-    
-    # Step 3: Apply coordinate epoch conversion (J2000 → observation date)
-    # NOTE: Precession correction temporarily disabled due to accuracy issues
-    # TODO: Implement proper ICRS → FK5 → current epoch transformation
-    ra_epoch, dec_epoch = ra_corrected, dec_corrected
-    # try:
-    #     ra_epoch, dec_epoch = apply_precession_correction(ra_corrected, dec_corrected, dt)
-    #     
-    #     # Apply nutation correction for higher accuracy
-    #     if PRECISION_AVAILABLE and should_use_high_precision():
-    #         ra_epoch, dec_epoch = apply_nutation_correction(ra_epoch, dec_epoch, dt)
-    # except Exception as e:
-    #     # Fallback to corrected coordinates if epoch corrections fail
-    #     ra_epoch, dec_epoch = ra_corrected, dec_corrected
-    
-    # Step 4: Get Local Sidereal Time using high-precision calculation
-    try:
-        if PRECISION_AVAILABLE and should_use_high_precision():
-            # Use high-precision LST calculation
-            lst_hours = calculate_high_precision_lst(dt, OBSERVER.lon_deg)
-            lst = (lst_hours * 15.0 * math.pi / 180.0) % (2 * math.pi)
-        else:
-            lst = calculate_lst(dt, OBSERVER.lon)
-    except Exception as e:
-        # Fallback to standard LST calculation
-        lst = calculate_lst(dt, OBSERVER.lon)
-    
-    # Step 5: CORRECTED SPHERICAL TRIGONOMETRY CALCULATION
-    
-    # Calculate hour angle using epoch-corrected coordinates
-    ha = lst - ra_epoch
-    
-    # Normalize hour angle to [-π, π]
-    while ha > math.pi:
-        ha -= 2 * math.pi
-    while ha < -math.pi:
-        ha += 2 * math.pi
-    
-    # Calculate altitude using standard spherical trigonometry
-    sin_alt = (math.sin(dec_epoch) * math.sin(OBSERVER.lat) + 
-               math.cos(dec_epoch) * math.cos(OBSERVER.lat) * math.cos(ha))
-    
-    # Clamp to valid range to avoid numerical errors
-    sin_alt = max(-1.0, min(1.0, sin_alt))
-    alt = math.asin(sin_alt)
-    
-    # FIXED AZIMUTH CALCULATION - This was the main source of systematic errors
-    cos_alt = math.cos(alt)
-    
-    if abs(cos_alt) < 1e-6:  # Near zenith/nadir (within ~0.06°)
-        az = 0.0  # Azimuth is undefined at zenith, set to North
-    else:
-        # CORRECTED azimuth formula using proper spherical trigonometry
-        # Standard astronomical azimuth: North=0°, East=90°, South=180°, West=270°
-        
-        # Use the standard astronomical azimuth formula (Meeus, Astronomical Algorithms)
-        # This is the correct formula that was missing before
-        y = math.sin(ha)
-        x = math.cos(ha) * math.sin(OBSERVER.lat) - math.tan(dec_epoch) * math.cos(OBSERVER.lat)
-        
-        # Use atan2 for proper quadrant determination
-        # Note: Add π to convert from mathematical convention to astronomical convention
-        az = math.atan2(y, x) + math.pi
-    
-    # Convert to degrees
-    alt_deg = math.degrees(alt)
-    az_deg = math.degrees(az)
-    
-    # Normalize azimuth to [0, 360)
-    az_deg = az_deg % 360.0
-    
-    # Step 6: ENHANCED ATMOSPHERIC REFRACTION CORRECTION
-    if alt_deg > -2.0:  # Apply refraction for objects near or above horizon
-        alt_deg = apply_enhanced_atmospheric_refraction(alt_deg, OBSERVER.elevation if hasattr(OBSERVER, 'elevation') else 0.0)
-    
-    return alt_deg, az_deg
+    dt = as_utc(dt)
+    ra, dec = _catalog_position(obj.ra, obj.dec, getattr(obj, 'name', ''), dt.date())
+    altitude, azimuth = _horizontal_coordinates(
+        ra, dec, OBSERVER.lat, calculate_lst(dt, OBSERVER.lon)
+    )
+    if altitude >= -1.0:
+        altitude = apply_enhanced_atmospheric_refraction(
+            altitude, getattr(OBSERVER, 'elevation', 0.0)
+        )
+    return altitude, azimuth
 
 
 def validate_catalog_coordinates(ra, dec, obj):
@@ -322,31 +212,11 @@ def validate_catalog_coordinates(ra, dec, obj):
     Returns:
         (ra_corrected, dec_corrected) in radians
     """
-    # Check for obvious coordinate system errors
-    ra_corrected = ra
-    dec_corrected = dec
-    
-    # Validate RA range [0, 2π]
-    if ra < 0:
-        ra_corrected = ra + 2 * math.pi
-    elif ra > 2 * math.pi:
-        ra_corrected = ra % (2 * math.pi)
-    
-    # Validate Dec range [-π/2, π/2]
-    if abs(dec) > math.pi/2:
-        logging.warning(f"Invalid declination for {getattr(obj, 'name', 'object')}: {math.degrees(dec):.2f}°")
-        dec_corrected = max(-math.pi/2, min(math.pi/2, dec))
-    
-    # Check for common catalog coordinate frame issues
-    # Many catalogs mix J2000, B1950, or current epoch coordinates
-    obj_name = getattr(obj, 'name', '').lower()
-    
-    # Flag objects that might have coordinate frame issues
-    if any(keyword in obj_name for keyword in ['sirius', 'vega', 'arcturus', 'capella', 'rigel', 'betelgeuse', 'aldebaran', 'spica', 'antares', 'fomalhaut']):
-        # These are bright stars that often have proper motion and epoch issues
-        logging.debug(f"Processing bright star {obj_name} - applying enhanced coordinate validation")
-    
-    return ra_corrected, dec_corrected
+    if abs(dec) > math.pi / 2:
+        name = getattr(obj, 'name', obj)
+        logger.warning("Invalid declination for %s: %.2f°", name, math.degrees(dec))
+        dec = max(-math.pi / 2, min(math.pi / 2, dec))
+    return ra % (2 * math.pi), dec
 
 
 def apply_proper_motion_correction(ra, dec, dt, obj):
@@ -368,7 +238,7 @@ def apply_proper_motion_correction(ra, dec, dt, obj):
     years_since_j2000 = (jd - 2451545.0) / 365.25
     
     # Get object name for proper motion lookup
-    obj_name = getattr(obj, 'name', '').lower()
+    obj_name = (obj if isinstance(obj, str) else getattr(obj, 'name', '')).lower()
     
     # Proper motion data for bright stars (mas/year)
     # Data from Hipparcos/Gaia catalogs
@@ -393,7 +263,7 @@ def apply_proper_motion_correction(ra, dec, dt, obj):
     # Check if this star has known proper motion
     star_data = None
     for star_name, data in proper_motions.items():
-        if star_name in obj_name:
+        if obj_name.strip() == star_name:
             star_data = data
             break
     
@@ -429,298 +299,147 @@ def apply_proper_motion_correction(ra, dec, dt, obj):
 
 
 def apply_enhanced_atmospheric_refraction(altitude_deg, observer_elevation_m=0.0):
+    """Approximate apparent altitude using Sæmundsson refraction in arcminutes."""
+    if altitude_deg < -1.0 or altitude_deg >= 90.0:
+        return altitude_deg
+    corrected = altitude_deg + 10.3 / (altitude_deg + 5.11)
+    arcminutes = max(0.0, 1.02 / math.tan(math.radians(corrected)))
+    pressure_ratio = math.exp(-observer_elevation_m / 8400.0)
+    return altitude_deg + arcminutes * pressure_ratio * (283.0 / 288.15) / 60.0
+
+
+@lru_cache(maxsize=2048)
+def _lunar_ecliptic(dt):
+    """Geocentric longitude, latitude (radians) and distance (km).
+
+    Leading terms of Meeus, Astronomical Algorithms, chapter 47. The sine
+    coefficients here are degrees. Use the same longitude for phase and sky
+    position so the two cannot drift apart.
     """
-    Enhanced atmospheric refraction model for improved low-altitude accuracy
-    
-    Args:
-        altitude_deg: Apparent altitude in degrees
-        observer_elevation_m: Observer elevation in meters above sea level
-        
-    Returns:
-        Corrected altitude in degrees
-    """
-    if altitude_deg < -2.0:
-        return altitude_deg  # No correction for objects well below horizon
-    
-    # Enhanced refraction model accounting for:
-    # 1. Observer elevation
-    # 2. Temperature and pressure variations
-    # 3. Improved low-altitude accuracy
-    # 4. FIXED: Complete elimination of discontinuities using unified formula
-    
-    # Standard atmospheric conditions at sea level
-    temperature_k = 288.15  # 15°C in Kelvin
-    pressure_hpa = 1013.25  # Standard pressure in hPa
-    
-    # Adjust pressure for observer elevation
-    # Barometric formula approximation
-    if observer_elevation_m > 0:
-        pressure_hpa *= math.exp(-observer_elevation_m / 8400.0)
-    
-    # Calculate atmospheric corrections
-    temp_correction = (283.0 / temperature_k)
-    pressure_correction = (pressure_hpa / 1013.25)
-    
-    h = altitude_deg
-    
-    # COMPLETELY REWRITTEN: Single unified refraction formula
-    # Based on improved Bennett's formula with smooth behavior everywhere
-    if h >= -0.575:
-        if h >= 0.0:
-            # Use modified Bennett's formula that works smoothly across all altitudes
-            # This avoids any switching between different formulas
-            
-            # Enhanced Bennett's formula with improved numerical stability
-            h_rad = math.radians(h)
-            tan_h = math.tan(h_rad)
-            
-            # Avoid division by zero for very low altitudes
-            if tan_h < 1e-6:
-                tan_h = 1e-6
-            
-            # Unified refraction calculation using extended Bennett's approach
-            # This single formula works smoothly from horizon to zenith
-            if h < 0.5:
-                # Very low altitude - special handling to avoid singularities
-                refraction_arcmin = 34.46 * (1.0 - h / 0.575)  # Linear transition to horizon
-            else:
-                # Standard Bennett's formula with smooth corrections
-                # Use the h + 10.3/(h + 5.11) correction for better low-altitude behavior
-                h_corrected = h + 10.3 / (h + 5.11)
-                h_corrected_rad = math.radians(h_corrected)
-                
-                # Basic Bennett's formula
-                refraction_arcmin = 1.02 / math.tan(h_corrected_rad)
-                
-                # Add smooth high-altitude correction that doesn't create discontinuities
-                # This replaces the problematic switching at 15°
-                if h >= 3.0:
-                    # Smooth polynomial correction for higher altitudes
-                    # Coefficients chosen to match high-altitude physics without discontinuities
-                    x = h / 90.0  # Normalize to [0,1] for numerical stability
-                    high_alt_correction = -0.0002 * h**2 + 0.01 * h  # Smooth quadratic
-                    refraction_arcmin += high_alt_correction
-                    
-                    # Additional smooth term for very high altitudes
-                    if h >= 15.0:
-                        # Very gentle correction that smoothly approaches the high-altitude limit
-                        high_factor = (h - 15.0) / 75.0  # Smooth transition from 15° to 90°
-                        high_factor = min(1.0, high_factor)
-                        theoretical_high = 58.1 / tan_h - 0.07 / (tan_h**3) + 0.000086 / (tan_h**5)
-                        correction_diff = theoretical_high - refraction_arcmin
-                        refraction_arcmin += correction_diff * high_factor * 0.1  # Very gentle blend
-        else:
-            # Below horizon - smooth transition to zero
-            refraction_arcmin = 34.46 * (1.0 + h / 0.575)  # Linear decrease
-            refraction_arcmin = max(0.0, refraction_arcmin)
-    else:
-        # Well below horizon
-        refraction_arcmin = 0.0
-    
-    # Apply atmospheric corrections smoothly
-    refraction_arcmin *= temp_correction * pressure_correction
-    
-    # Apply very gentle atmospheric dispersion correction
-    if h < 10.0 and h > -0.5:
-        # Ultra-smooth dispersion correction
-        dispersion_factor = math.exp(-abs(h) / 10.0)  # Gentler than before
-        dispersion_correction = 0.02 * dispersion_factor  # Much smaller magnitude
-        refraction_arcmin += dispersion_correction
-    
-    # Convert to degrees and apply
-    refraction_deg = refraction_arcmin / 60.0
-    
-    return altitude_deg + refraction_deg
+    # Lunar arguments are dynamical, unlike the UTC rotation clock.
+    # Contemporary TT-UTC (since 2017) is adequate for this truncated theory.
+    t = (calculate_julian_date(dt) - 2451545.0 + 69.184/86400) / 36525.0
+    mean_lon = (218.3164477 + 481267.88123421 * t - 0.0015786 * t**2) % 360
+    d = math.radians((297.8501921 + 445267.1114034 * t - 0.0018819 * t**2) % 360)
+    sun = math.radians((357.5291092 + 35999.0502909 * t - 0.0001536 * t**2) % 360)
+    moon = math.radians((134.9633964 + 477198.8675055 * t + 0.0087414 * t**2) % 360)
+    f = math.radians((93.2720950 + 483202.0175233 * t - 0.0036539 * t**2) % 360)
+
+    lon = (mean_lon + 6.289 * math.sin(moon) + 1.274 * math.sin(2*d - moon)
+           + 0.658 * math.sin(2*d) + 0.214 * math.sin(2*moon)
+           - 0.185 * math.sin(sun) - 0.114 * math.sin(2*f)
+           + 0.059 * math.sin(2*d - 2*moon) + 0.057 * math.sin(2*d - sun - moon)
+           + 0.053 * math.sin(2*d + moon) + 0.046 * math.sin(2*d - sun)
+           - 0.041 * math.sin(sun - moon) - 0.035 * math.sin(d)
+           - 0.030 * math.sin(sun + moon))
+    lat = (5.128 * math.sin(f) + 0.281 * math.sin(moon + f)
+           + 0.278 * math.sin(moon - f) + 0.173 * math.sin(2*d - f)
+           + 0.055 * math.sin(2*d - moon + f) + 0.046 * math.sin(2*d - moon - f)
+           + 0.033 * math.sin(2*d + f) + 0.017 * math.sin(2*moon + f))
+    distance = (385001 - 20905 * math.cos(moon) - 3699 * math.cos(2*d - moon)
+                - 2956 * math.cos(2*d) - 570 * math.cos(2*moon))
+    # Extra terms from Meeus 47.A/B for the lunar orbit.
+    sin, cos = math.sin, math.cos
+    l = math.radians(mean_lon)
+    a1 = math.radians(119.75 + 131.849*t)
+    a2 = math.radians(53.09 + 479264.290*t)
+    a3 = math.radians(313.45 + 481266.484*t)
+    extra_lon = (15327*sin(2*d-2*f) - 12528*sin(moon+2*f) + 10980*sin(moon-2*f)
+                 + 10675*sin(4*d-moon) + 10034*sin(3*moon) + 8548*sin(4*d-2*moon)
+                 - 7888*sin(2*d+sun-moon) - 6766*sin(2*d+sun) - 5163*sin(d-moon)
+                 + 4987*sin(d+sun) + 4036*sin(2*d-sun+moon) + 3994*sin(2*d+2*moon)
+                 + 3861*sin(4*d) + 3665*sin(2*d-3*moon) - 2689*sin(sun-2*moon)
+                 - 2602*sin(2*d-moon+2*f) + 2390*sin(2*d-sun-2*moon) - 2348*sin(d+moon)
+                 + 2236*sin(2*d-2*sun) - 2120*sin(sun+2*moon) - 2069*sin(2*sun)
+                 + 2048*sin(2*d-2*sun-moon) - 1773*sin(2*d+moon-2*f) - 1595*sin(2*d+2*f)
+                 + 3958*sin(a1) + 1962*sin(l-f) + 318*sin(a2))
+    extra_lat = (9266*sin(2*d+moon-f) + 8822*sin(2*moon-f) + 8216*sin(2*d-sun-f)
+                 + 4324*sin(2*d-2*moon-f) + 4200*sin(2*d+moon+f)
+                 - 3359*sin(2*d+sun-f) + 2463*sin(2*d-sun-moon+f)
+                 + 2211*sin(2*d-sun+f) + 2065*sin(2*d-sun-moon-f)
+                 - 1870*sin(sun-moon-f) + 1828*sin(4*d-moon-f) - 1794*sin(sun+f)
+                 - 1749*sin(3*f) - 1565*sin(sun-moon+f) - 1491*sin(d+f)
+                 - 1475*sin(sun+moon+f) - 1410*sin(sun+moon-f) - 1344*sin(sun-f)
+                 - 1335*sin(d-f) + 1107*sin(3*moon+f) + 1021*sin(4*d-f)
+                 - 2235*sin(l) + 382*sin(a3) + 175*sin(a1-f) + 175*sin(a1+f)
+                 + 127*sin(l-moon) - 115*sin(l+moon))
+    extra_distance = (48.888*cos(sun) - 3.149*cos(2*f) + 246.158*cos(2*d-2*moon)
+                      - 152.138*cos(2*d-sun-moon) - 170.733*cos(2*d+moon)
+                      - 204.586*cos(2*d-sun) - 129.620*cos(sun-moon)
+                      + 108.743*cos(d) + 104.755*cos(sun+moon))
+    return (math.radians(lon + extra_lon*1e-6), math.radians(lat + extra_lat*1e-6),
+            distance + extra_distance)
 
 
 def calculate_moon_phase(dt):
-    """
-    Calculate moon phase (0-1) where 0=new moon, 0.5=full moon, 1=new moon again
-    Using the standard astronomical algorithm based on elongation
-    """
-    # Ensure we're working with UTC
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
-    
-    jd = calculate_julian_date(dt)
-    
-    # Time in Julian centuries since J2000.0
-    T = (jd - 2451545.0) / 36525.0
-    
-    # Calculate Sun's mean longitude (degrees)
-    L_sun = (280.4664567 + 36000.76982779 * T + 
-             0.0003032028 * T**2 + T**3 / 49931.0 - 
-             T**4 / 15299.0 - T**4 / 1988000.0) % 360
-    
-    # Calculate Moon's mean longitude (degrees)
-    L_moon = (218.3164591 + 481267.88134236 * T - 
-              0.0013268 * T**2 + T**3 / 538841.0 - 
-              T**4 / 65194000.0) % 360
-    
-    # Calculate the elongation (angular distance between Sun and Moon)
-    elongation = (L_moon - L_sun) % 360
-    
-    # Convert elongation to phase
-    # 0° elongation = New Moon (phase = 0)
-    # 90° elongation = First Quarter (phase = 0.25)  
-    # 180° elongation = Full Moon (phase = 0.5)
-    # 270° elongation = Last Quarter (phase = 0.75)
-    # 360° elongation = New Moon (phase = 1.0)
-    
-    if elongation <= 180:
-        # Waxing: 0° to 180° maps to phase 0.0 to 0.5
-        phase = elongation / 360.0
-    else:
-        # Waning: 180° to 360° maps to phase 0.5 to 1.0
-        phase = elongation / 360.0
-    
-    # Apply corrections for better accuracy
-    # Sun's mean anomaly
-    M_sun = math.radians((357.5291 + 35999.0503 * T - 
-                         0.0001536 * T**2 + T**3 / 24490000.0) % 360)
-    
-    # Moon's mean anomaly
-    M_moon = math.radians((134.9634 + 477198.8675 * T + 
-                          0.0087414 * T**2 + T**3 / 69699.0 - 
-                          T**4 / 14712000.0) % 360)
-    
-    # Moon's argument of latitude
-    F = math.radians((93.2721 + 483202.0175 * T - 
-                     0.0036539 * T**2 - T**3 / 3526000.0 + 
-                     T**4 / 863310000.0) % 360)
-    
-    # Apply periodic corrections to elongation
-    elongation_rad = math.radians(elongation)
-    
-    # Major periodic terms (in degrees)
-    correction = 0
-    correction += -6.289 * math.sin(M_moon)
-    correction += 2.100 * math.sin(M_sun)
-    correction += -1.274 * math.sin(2*elongation_rad - M_moon)
-    correction += -0.658 * math.sin(2*elongation_rad)
-    correction += -0.214 * math.sin(2*M_moon)
-    correction += -0.110 * math.sin(elongation_rad)
-    
-    # Apply correction to elongation
-    corrected_elongation = (elongation + correction) % 360
-    
-    # Convert corrected elongation to phase
-    if corrected_elongation <= 180:
-        phase = corrected_elongation / 360.0
-    else:
-        phase = corrected_elongation / 360.0
-    
-    # Ensure phase is in [0, 1] range
-    phase = max(0.0, min(1.0, phase))
-    
-    return phase
+    """Geocentric longitude cycle, increasing from new (0) through full (0.5)."""
+    dt = as_utc(dt)
+    lon, _, _ = _lunar_ecliptic(dt)
+    sun_lon = _sun_longitude(calculate_julian_date(dt) - 2451545.0)
+    return ((lon - sun_lon) % math.tau) / math.tau
 
 
-def calculate_moon_position(dt):
-    """Calculate moon's position using a more accurate model based on Jean Meeus' algorithms"""
-    # Ensure we're working with UTC
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
-    
-    jd = calculate_julian_date(dt)
-    
-    # Time in Julian centuries since J2000.0
-    T = (jd - 2451545.0) / 36525.0
-    
-    # Meeus' Astronomical Algorithms - Chapter 47
-    # Lunar mean elements
-    Lp = 218.3164477 + 481267.88123421 * T - 0.0015786 * T**2 + T**3 / 538841.0 - T**4 / 65194000.0  # Mean longitude
-    D = 297.8501921 + 445267.1114034 * T - 0.0018819 * T**2 + T**3 / 545868.0 - T**4 / 113065000.0   # Mean elongation
-    M = 357.5291092 + 35999.0502909 * T - 0.0001536 * T**2 + T**3 / 24490000.0                        # Sun's mean anomaly
-    Mp = 134.9633964 + 477198.8675055 * T + 0.0087414 * T**2 + T**3 / 69699.0 - T**4 / 14712000.0     # Moon's mean anomaly
-    F = 93.2720950 + 483202.0175233 * T - 0.0036539 * T**2 - T**3 / 3526000.0 + T**4 / 863310000.0    # Argument of latitude
+def calculate_moon_illumination(dt):
+    """Illuminated fraction based on the Sun–Moon–Earth phase angle."""
+    dt = as_utc(dt)
+    _, lat, distance = _lunar_ecliptic(dt)
+    elongation_cos = math.cos(lat) * math.cos(math.tau * calculate_moon_phase(dt))
+    days = calculate_julian_date(dt) - 2451545.0
+    g = math.radians(357.529 + 0.98560028*days)
+    sun_km = 149597870.7 * (1.00014 - 0.01671*math.cos(g) - 0.00014*math.cos(2*g))
+    ratio = distance/sun_km
+    phase_cos = (ratio-elongation_cos) / math.sqrt(1 + ratio*ratio - 2*ratio*elongation_cos)
+    return max(0.0, min(1.0, (1 + phase_cos)/2))
 
-    # Reduce angles to range 0-360 degrees
-    Lp = Lp % 360
-    D = D % 360
-    M = M % 360
-    Mp = Mp % 360
-    F = F % 360
 
-    # Convert to radians for calculations
-    Lp_rad = math.radians(Lp)
-    D_rad = math.radians(D)
-    M_rad = math.radians(M)
-    Mp_rad = math.radians(Mp)
-    F_rad = math.radians(F)
+def _lunar_equatorial(dt):
+    """True equator of date, radians and geocentric distance in km."""
+    lon, lat, distance = _lunar_ecliptic(dt)
+    psi, eps, deps = _nutation(calculate_julian_date(dt) - 2451545.0)
+    x = math.cos(lon + psi)*math.cos(lat)
+    y, z = _rotate(math.sin(lon + psi)*math.cos(lat), math.sin(lat), eps + deps)
+    return math.atan2(y, x) % math.tau, math.atan2(z, math.hypot(x, y)), distance
 
-    # Periodic perturbations
-    # Longitude perturbations
-    dL = 6288.0160 * math.sin(Mp_rad)
-    dL += 1274.0198 * math.sin(2*D_rad - Mp_rad)
-    dL += 658.7141 * math.sin(2*D_rad)
-    dL += 214.2591 * math.sin(2*Mp_rad)
-    dL += 186.4060 * math.sin(M_rad)
-    dL /= 1000000.0  # Convert to degrees
 
-    # Latitude perturbations
-    dB = 5128.0 * math.sin(F_rad)
-    dB += 280.0 * math.sin(Mp_rad + F_rad)
-    dB += 277.0 * math.sin(Mp_rad - F_rad)
-    dB += 176.0 * math.sin(2*D_rad - F_rad)
-    dB += 115.0 * math.sin(2*D_rad + F_rad)
-    dB /= 1000000.0  # Convert to degrees
+@lru_cache(maxsize=2048)
+def _lunar_observer(dt, latitude, longitude, elevation):
+    """Subtract the WGS84 observer vector in the local east/north/up frame."""
+    ra, dec, distance = _lunar_equatorial(dt)
+    psi, eps, deps = _nutation(calculate_julian_date(dt) - 2451545.0)
+    lst = calculate_lst(dt, longitude) + psi*math.cos(eps+deps)
+    alt, az = _horizontal_coordinates(ra, dec, latitude, lst)
+    h, a = math.radians(alt), math.radians(az)
+    sin_phi, cos_phi = math.sin(latitude), math.cos(latitude)
+    e2 = 0.00669437999014
+    n = 6378.137 / math.sqrt(1 - e2*sin_phi**2)
+    east = distance * math.cos(h)*math.sin(a)
+    north = distance * math.cos(h)*math.cos(a) + n*e2*sin_phi*cos_phi
+    up = distance * math.sin(h) - n*(1-e2*sin_phi**2) - elevation/1000
+    proj = math.hypot(east, north)
+    return (math.degrees(math.atan2(up, proj)), math.degrees(math.atan2(east, north)) % 360,
+            math.hypot(up, proj))
 
-    # Calculate ecliptic coordinates
-    lambda_moon = Lp + dL
-    beta_moon = dB
 
-    # Convert to equatorial coordinates
-    epsilon = math.radians(23.43929111 - 0.013004167*T)  # Obliquity of ecliptic
-    
-    lambda_moon = math.radians(lambda_moon)
-    beta_moon = math.radians(beta_moon)
-    
-    # Calculate right ascension and declination
-    alpha = math.atan2(
-        math.sin(lambda_moon) * math.cos(epsilon) - math.tan(beta_moon) * math.sin(epsilon),
-        math.cos(lambda_moon)
-    )
-    delta = math.asin(
-        math.sin(beta_moon) * math.cos(epsilon) + 
-        math.cos(beta_moon) * math.sin(epsilon) * math.sin(lambda_moon)
-    )
-
-    # Import here to avoid circular imports during refactoring
+def _observer_moon(dt):
     from config.settings import OBSERVER
-    
-    # Get local sidereal time
-    lst = calculate_lst(dt, OBSERVER.lon)
-    
-    # Calculate hour angle
-    ha = lst - alpha
-    
-    # Convert to local horizontal coordinates
-    lat_rad = OBSERVER.lat
-    
-    # Calculate altitude
-    sin_alt = (math.sin(lat_rad) * math.sin(delta) + 
-               math.cos(lat_rad) * math.cos(delta) * math.cos(ha))
-    alt = math.asin(sin_alt)
-    
-    # Calculate azimuth
-    az = math.atan2(
-        math.sin(ha),
-        math.cos(ha) * math.sin(lat_rad) - math.tan(delta) * math.cos(lat_rad)
-    )
-    az = (math.degrees(az) + 180) % 360
-    
-    # Convert altitude to degrees and apply refraction correction
-    alt_deg = math.degrees(alt)
-    if alt_deg > -0.575:
-        R = 1.02 / math.tan(math.radians(alt_deg + 10.3/(alt_deg + 5.11)))
-        alt_deg += R/60.0  # R is in arc-minutes, convert to degrees
-    
-    return alt_deg, az
+    elevation = getattr(OBSERVER, 'elevation', 0.)
+    return _lunar_observer(as_utc(dt), OBSERVER.lat, OBSERVER.lon, elevation)
+
+
+def calculate_moon_position(dt, *, refraction=True):
+    """Topocentric lunar centre, altitude and azimuth in degrees."""
+    from config.settings import OBSERVER
+    alt, az, _ = _observer_moon(dt)
+    if refraction:
+        alt = apply_enhanced_atmospheric_refraction(alt, getattr(OBSERVER, 'elevation', 0.))
+    return alt, az
+
+
+def moon_upper_limb_altitude(dt):
+    """USNO rise/set convention. Topocentric coordinates already include parallax."""
+    alt, _, distance = _observer_moon(dt)
+    semidiameter = math.degrees(math.asin(1737.4/distance))
+    return alt + semidiameter + 34/60
 
 
 def calculate_moon_interference_radius(moon_phase, obj_magnitude, sky_brightness):
@@ -902,256 +621,109 @@ def calculate_altaz_precise(dt, observer_lat, observer_lon, ra, dec, precision_m
     }
 
 
+TWILIGHT_ALTITUDES = {'civil': -6.0, 'nautical': -12.0, 'astronomical': -18.0}
+
+
+class NoSolarEventError(RuntimeError):
+    """The Sun does not cross the chosen altitude during this observing night."""
+
+
+def _solar_crossing(start, end, latitude, longitude, altitude, rising, precision_mode):
+    """Find a directed altitude crossing in a bounded UTC interval."""
+    high = PRECISION_AVAILABLE and should_use_high_precision(precision_mode)
+
+    def above(instant):
+        return _solar_position(instant, latitude, longitude, high)[0] >= altitude
+
+    left = start
+    was_above = above(left)
+    while left < end:
+        right = min(left + timedelta(minutes=5), end)
+        is_above = above(right)
+        if was_above != is_above and is_above == rising:
+            # Return the first instant on the new side of the crossing.
+            while right - left > timedelta(microseconds=1):
+                mid = left + (right - left) / 2
+                if above(mid) == rising:
+                    right = mid
+                else:
+                    left = mid
+            return right
+        left, was_above = right, is_above
+    direction = 'rising' if rising else 'setting'
+    raise NoSolarEventError(
+        f"No {direction} solar crossing at {altitude:g}° between {start} and {end}."
+    )
+
+
+def solar_night(date, altitude, precision_mode=None):
+    """Return local dusk and dawn for a site's evening date and solar altitude.
+
+    Localise both noons independently. The intervening night can include a
+    missing or repeated civil hour, so search only on the UTC timeline.
+    """
+    from config.settings import OBSERVER
+    zone = get_local_timezone()
+    if isinstance(date, datetime):
+        if date.tzinfo is not None:
+            date = date.astimezone(zone)
+        date = date.date()
+
+    def noon(day):
+        return localize(datetime.combine(day, time(12)), zone).astimezone(UTC)
+
+    start = noon(date)
+    end = noon(date + timedelta(days=1))
+    dusk = _solar_crossing(start, end, OBSERVER.lat, OBSERVER.lon, altitude, False, precision_mode)
+    dawn = _solar_crossing(dusk, end, OBSERVER.lat, OBSERVER.lon, altitude, True, precision_mode)
+    return dusk.astimezone(zone), dawn.astimezone(zone)
+
+
 def find_configured_twilight(date, precision_mode=None):
-    """
-    Find twilight times using the configured twilight type.
-    
-    This function reads the twilight type from configuration and calculates
-    both evening and morning twilight times for the specified date.
-    
-    Args:
-        date: Date for twilight calculation (timezone-aware or naive)
-        precision_mode: Optional precision mode ('standard', 'high', 'auto')
-        
-    Returns:
-        Tuple of (evening_twilight, morning_twilight) as timezone-aware datetime objects
-    """
-    from .time_utils import get_local_timezone, local_to_utc, utc_to_local
-    
-    try:
-        # Import twilight type from settings
-        from config.settings import TWILIGHT_TYPE, DEFAULT_LOCATION
-        twilight_type = TWILIGHT_TYPE
-        
-        # Get observer location
-        observer_lat_rad = math.radians(DEFAULT_LOCATION['latitude'])
-        observer_lon_rad = math.radians(DEFAULT_LOCATION['longitude'])
-        
-    except ImportError:
-        # Fallback to astronomical twilight if config not available
-        twilight_type = 'astronomical'
+    """Find configured dusk and following dawn for the given local evening."""
+    from config.settings import TWILIGHT_TYPE
+    if TWILIGHT_TYPE not in TWILIGHT_ALTITUDES:
+        raise ValueError(f"Invalid twilight type: {TWILIGHT_TYPE}")
+    return solar_night(date, TWILIGHT_ALTITUDES[TWILIGHT_TYPE], precision_mode)
+
+
+def observing_night(now):
+    """Return the full ongoing observing night, or the next one after dawn."""
+    local = localize(now)
+    if local.hour < 12:
         try:
-            import json, os
-            _cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')
-            with open(_cfg_path) as _f:
-                _cfg = json.load(_f)
-            _loc = next((v for v in _cfg['locations'].values() if v.get('default')), next(iter(_cfg['locations'].values())))
-            observer_lat_rad = math.radians(_loc['latitude'])
-            observer_lon_rad = math.radians(_loc['longitude'])
-        except Exception:
-            observer_lat_rad = 0.0
-            observer_lon_rad = 0.0
-    
-    # Ensure date is timezone-naive for calculations
-    if hasattr(date, 'tzinfo') and date.tzinfo is not None:
-        calc_date = date.replace(tzinfo=None)
-    else:
-        calc_date = date
-    
-    try:
-        # Calculate evening twilight (sunset to twilight)
-        evening_twilight_utc = find_twilight(
-            calc_date, observer_lat_rad, observer_lon_rad, 
-            twilight_type, 'sunset', precision_mode
-        )
-        
-        # Calculate morning twilight (twilight to sunrise) - use next day
-        from datetime import timedelta
-        next_day = calc_date + timedelta(days=1)
-        morning_twilight_utc = find_twilight(
-            next_day, observer_lat_rad, observer_lon_rad,
-            twilight_type, 'sunrise', precision_mode
-        )
-        
-        # Convert to local timezone
-        evening_twilight = utc_to_local(evening_twilight_utc)
-        morning_twilight = utc_to_local(morning_twilight_utc)
-        
-        return evening_twilight, morning_twilight
-        
-    except Exception as e:
-        # Fallback to the old method if high precision fails
-        logger.warning(f"Configured twilight calculation failed, using fallback: {e}")
-        return _find_twilight_fallback(calc_date, twilight_type)
+            previous = find_configured_twilight(local.date() - timedelta(days=1))
+        except NoSolarEventError:
+            pass  # The first night after midnight sun may start this evening.
+        else:
+            if as_utc(local) < as_utc(previous[1]):
+                return previous
+    return find_configured_twilight(local.date())
 
 
-def _find_twilight_fallback(date, twilight_type='astronomical'):
-    """
-    Fallback twilight calculation using the original method.
-    
-    Args:
-        date: Date for twilight calculation (timezone-naive)
-        twilight_type: Type of twilight ('civil', 'nautical', 'astronomical')
-        
-    Returns:
-        Tuple of (evening_twilight, morning_twilight) as timezone-aware datetime objects
-    """
-    from .time_utils import get_local_timezone, local_to_utc, utc_to_local
-    from datetime import timedelta
-    
-    try:
-        from config.settings import SEARCH_INTERVAL_MINUTES, DEFAULT_LOCATION
-        search_interval = SEARCH_INTERVAL_MINUTES
-        
-        # Get observer location
-        observer_lat = DEFAULT_LOCATION['latitude']
-        observer_lon = DEFAULT_LOCATION['longitude']
-    except ImportError:
-        search_interval = 1
-        try:
-            import json, os
-            _cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')
-            with open(_cfg_path) as _f:
-                _cfg = json.load(_f)
-            _loc = next((v for v in _cfg['locations'].values() if v.get('default')), next(iter(_cfg['locations'].values())))
-            observer_lat = _loc['latitude']
-            observer_lon = _loc['longitude']
-        except Exception:
-            observer_lat = 0.0
-            observer_lon = 0.0
-    
-    # Define twilight angles
-    twilight_angles = {
-        'civil': -6.0,
-        'nautical': -12.0,
-        'astronomical': -18.0
-    }
-    
-    if twilight_type not in twilight_angles:
-        twilight_type = 'astronomical'  # Default fallback
-    
-    twilight_altitude = twilight_angles[twilight_type]
-    
-    local_tz = get_local_timezone()
-    
-    if date.tzinfo is not None:
-        date = date.replace(tzinfo=None)
-    
-    # Break replace() into multiple calls to avoid argument limit issues
-    noon = date.replace(hour=12, minute=0)
-    noon = noon.replace(second=0, microsecond=0)
-    noon = local_tz.localize(noon)
-    noon_utc = local_to_utc(noon)
-    
-    current_time = noon_utc
-    alt, _ = calculate_sun_position(current_time)
-    
-    # Find evening twilight
-    while alt > twilight_altitude:
-        current_time += timedelta(minutes=search_interval)
-        alt, _ = calculate_sun_position(current_time)
-    twilight_evening = current_time
-    
-    # Find morning twilight
-    while alt <= twilight_altitude:
-        current_time += timedelta(minutes=search_interval)
-        alt, _ = calculate_sun_position(current_time)
-    twilight_morning = current_time
-    
-    return utc_to_local(twilight_evening), utc_to_local(twilight_morning)
-
-
-# Legacy function for backward compatibility
 def find_astronomical_twilight(date):
-    """
-    Legacy function for backward compatibility.
-    Now delegates to the configured twilight calculation.
-    
-    Args:
-        date: Date for twilight calculation
-        
-    Returns:
-        Tuple of (evening_twilight, morning_twilight)
-    """
+    """Legacy alias for the configured twilight calculation."""
     return find_configured_twilight(date)
 
 
 def find_twilight(dt, observer_lat, observer_lon, twilight_type='civil', event_type='sunset', precision_mode=None):
+    """Find one twilight event in UTC, using the supplied coordinates in radians.
+
+    The date identifies the local solar day. Anchor the search at mean solar
+    noon for this longitude, independent of the configured observing site.
     """
-    Find twilight times with optional high precision.
-    
-    This function calculates twilight times using either standard approximations
-    or high-precision Newton's method depending on the precision mode.
-    
-    Args:
-        dt: Date for twilight calculation (time component ignored)
-        observer_lat: Observer latitude in radians
-        observer_lon: Observer longitude in radians
-        twilight_type: Type of twilight ('civil', 'nautical', 'astronomical')
-        event_type: Type of event ('sunset', 'sunrise', 'dusk', 'dawn')
-        precision_mode: Optional precision mode ('standard', 'high', 'auto')
-        
-    Returns:
-        UTC datetime of the twilight event
-    """
-    # Determine effective precision mode
-    effective_mode = _get_effective_precision_mode(precision_mode)
-    
-    if effective_mode == 'high':
-        try:
-            from .precision.high_precision import find_precise_astronomical_twilight
-            return find_precise_astronomical_twilight(dt, observer_lat, observer_lon, twilight_type, event_type)
-        except ImportError as e:
-            logger.warning("High-precision modules not available: %s", e)
-            # Fall back to standard calculation
-    
-    # FIXED: Use proper iterative calculation instead of broken approximation
-    from datetime import timedelta
-    
-    twilight_angles = {
-        'civil': -6.0,
-        'nautical': -12.0,
-        'astronomical': -18.0
-    }
-    
-    if twilight_type not in twilight_angles:
+    if twilight_type not in TWILIGHT_ALTITUDES:
         raise ValueError(f"Invalid twilight type: {twilight_type}")
-    
-    target_altitude = twilight_angles[twilight_type]
-    
-    # Use proper iterative search to find when sun reaches target altitude
-    # Break replace() into multiple calls to avoid argument limit issues
-    base_date = dt.replace(hour=0, minute=0)
-    base_date = base_date.replace(second=0, microsecond=0)
-    
-    if event_type in ['sunset', 'dusk']:
-        # Start search from noon and go forward to find evening twilight
-        current_time = base_date.replace(hour=12)
-        search_direction = 1  # Forward in time
-    elif event_type in ['sunrise', 'dawn']:
-        # Start search from midnight and go forward to find morning twilight
-        current_time = base_date.replace(hour=0)
-        search_direction = 1  # Forward in time
-    else:
+    if event_type not in ('sunrise', 'sunset', 'dawn', 'dusk'):
         raise ValueError(f"Invalid event type: {event_type}")
-    
-    # Iterative search with 1-minute precision
-    search_interval = timedelta(minutes=1)
-    max_iterations = 24 * 60  # Maximum 24 hours of search
-    
-    # For morning events, we need to ensure we're finding the correct crossing
-    # The sun should start below the target and cross above it
-    found_below_target = False
-    
-    for _ in range(max_iterations):
-        sun_alt, _ = calculate_sun_position(current_time)
-        
-        if event_type in ['sunset', 'dusk']:
-            # For evening twilight, find when sun drops below target altitude
-            if sun_alt <= target_altitude:
-                return current_time
-        elif event_type in ['sunrise', 'dawn']:
-            # For morning twilight, find when sun rises above target altitude
-            # But ensure we've seen it below the target first to avoid false positives
-            if sun_alt < target_altitude:
-                found_below_target = True
-            elif found_below_target and sun_alt >= target_altitude:
-                return current_time
-                
-        current_time += search_direction * search_interval
-    
-    # If we get here, twilight time not found (shouldn't happen for reasonable dates)
-    raise RuntimeError(f"Could not find {twilight_type} {event_type} time for date {dt}")
+    day = dt.date() if isinstance(dt, datetime) else dt
+    noon = datetime.combine(day, time(12), tzinfo=UTC) - timedelta(minutes=4 * math.degrees(observer_lon))
+    rising = event_type in ('sunrise', 'dawn')
+    start = noon - timedelta(days=1) if rising else noon
+    return _solar_crossing(
+        start, start + timedelta(days=1), observer_lat, observer_lon,
+        TWILIGHT_ALTITUDES[twilight_type], rising, precision_mode,
+    )
 
 
 def transform_coordinates(dt, observer_lat, observer_lon, input_coords, input_system, output_system, 
@@ -1270,57 +842,18 @@ def separate_stars_and_dso(objects: List[Dict]) -> Tuple[List[Dict], List[Dict]]
     return stars_in_objects, actual_dso 
 
 def apply_precession_correction(ra_j2000, dec_j2000, dt):
-    """
-    Apply precession correction to convert J2000.0 coordinates to observation epoch
-    Uses simplified but accurate precession formulas
-    
-    Args:
-        ra_j2000: Right ascension in radians (J2000.0)
-        dec_j2000: Declination in radians (J2000.0)
-        dt: Observation datetime (UTC)
-        
-    Returns:
-        (ra_current, dec_current) in radians for observation epoch
-    """
-    from .time_utils import calculate_julian_date
-    
-    # Calculate time difference from J2000.0 in Julian years
-    jd = calculate_julian_date(dt)
-    years_since_j2000 = (jd - 2451545.0) / 365.25
-    
-    # Simple linear precession model (accurate for moderate time spans)
-    # Based on IAU values for precession rates
-    
-    # Annual precession in arcseconds per year
-    # These are the standard values used in astronomical calculations
-    m_annual = 3.07496 + 0.00186 * years_since_j2000 / 100.0  # RA precession rate
-    n_annual = 1.33621 - 0.00057 * years_since_j2000 / 100.0  # Dec precession rate
-    
-    # Convert to radians per year
-    m_rad_per_year = math.radians(m_annual / 3600.0)
-    n_rad_per_year = math.radians(n_annual / 3600.0)
-    
-    # For stars, the precession in RA depends on declination
-    # Standard formula: Δα = m + n * sin(α) * tan(δ)
-    # For simplicity, we'll use the mean precession rates
-    
-    # Apply precession correction
-    delta_ra = m_rad_per_year * years_since_j2000
-    delta_dec = n_rad_per_year * years_since_j2000 * math.cos(ra_j2000)
-    
-    # Apply corrections
-    ra_current = ra_j2000 + delta_ra
-    dec_current = dec_j2000 + delta_dec
-    
-    # Normalize RA to [0, 2π]
-    ra_current = ra_current % (2 * math.pi)
-    if ra_current < 0:
-        ra_current += 2 * math.pi
-    
-    # Clamp declination to valid range
-    dec_current = max(-math.pi/2, min(math.pi/2, dec_current))
-    
-    return ra_current, dec_current
+    """Rotate J2000 radians to the mean equator of date (IAU 1976)."""
+    t = (calculate_julian_date(dt) - 2451545.0) / 36525.0
+    # NASA GEONS Mathematical Specifications, equations 3.2-10 to 3.2-12.
+    zeta = math.radians((2306.2181 + (0.30188 + 0.017998 * t) * t) * t / 3600)
+    z = math.radians((2306.2181 + (1.09468 + 0.018203 * t) * t) * t / 3600)
+    theta = math.radians((2004.3109 - (0.42665 + 0.041833 * t) * t) * t / 3600)
+    x = math.cos(dec_j2000) * math.cos(ra_j2000 + zeta)
+    y = math.cos(dec_j2000) * math.sin(ra_j2000 + zeta)
+    s = math.sin(dec_j2000)
+    x_new = math.cos(theta) * x - math.sin(theta) * s
+    z_new = math.sin(theta) * x + math.cos(theta) * s
+    return (math.atan2(y, x_new) + z) % math.tau, math.atan2(z_new, math.hypot(x_new, y))
 
 
 def apply_nutation_correction(ra, dec, dt):

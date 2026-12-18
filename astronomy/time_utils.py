@@ -1,52 +1,92 @@
-"""
-Time and timezone utility functions for astronomical calculations.
-"""
+"""Time conversion at the boundary between the observing site and UTC."""
 
-import pytz
-from datetime import timedelta
+from datetime import timezone
 import math
+from functools import lru_cache
+
+try:
+    import pytz
+except ImportError:  # Python hosts with only the standard library's IANA data
+    pytz = None
+try:
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+except ImportError:
+    ZoneInfo = None
+
+UTC = pytz.UTC if pytz else timezone.utc
+
+
+@lru_cache(maxsize=32)
+def timezone_for(name):
+    """Use the site's IANA rules, independent of the device's time zone."""
+    # Modern IANA data includes the recurring rules after the last stored
+    # transition. Some iOS hosts only ship a usable database with pytz.
+    if ZoneInfo is not None:
+        try:
+            return ZoneInfo(name)
+        except ZoneInfoNotFoundError:
+            if pytz is None:
+                raise
+    if pytz is None:
+        raise RuntimeError("The host has no IANA time-zone provider")
+    return pytz.timezone(name)
 
 
 def get_local_timezone():
-    """Get configured timezone from config.json"""
-    try:
-        from config.settings import TIMEZONE
-        return pytz.timezone(TIMEZONE)
-    except Exception:
+    """Return the active observer's time zone."""
+    from config.settings import TIMEZONE
+    return timezone_for(TIMEZONE)
+
+
+def localize(wall_time, zone=None):
+    """Interpret a local clock reading, rejecting missing and repeated times.
+
+    An aware input always identifies an instant, even during the repeated hour.
+    """
+    if zone is None:
+        zone = get_local_timezone()
+    if wall_time.tzinfo is not None:
+        return wall_time.astimezone(UTC).astimezone(zone)
+    if hasattr(zone, 'localize'):
         try:
-            import json, os
-            _cfg_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'config.json')
-            with open(_cfg_path) as _f:
-                _cfg = json.load(_f)
-            _loc = next((v for v in _cfg['locations'].values() if v.get('default')), next(iter(_cfg['locations'].values())))
-            return pytz.timezone(_loc['timezone'])
-        except Exception:
-            return pytz.timezone('Europe/Rome')
+            return zone.localize(wall_time, is_dst=None)
+        except pytz.InvalidTimeError as exc:
+            raise ValueError(f"Ambiguous or nonexistent local time: {wall_time} in {zone}") from exc
+
+    # ZoneInfo permits either fold even in a gap. Round-trip to distinguish
+    # actual instants and deduplicate the ordinary, unambiguous case.
+    candidates = set()
+    for fold in (0, 1):
+        instant = wall_time.replace(tzinfo=zone, fold=fold).astimezone(UTC)
+        if instant.astimezone(zone).replace(tzinfo=None) == wall_time:
+            candidates.add(instant)
+    if len(candidates) != 1:
+        raise ValueError(f"Ambiguous or nonexistent local time: {wall_time} in {zone}")
+    return candidates.pop().astimezone(zone)
+
+
+def as_utc(dt):
+    """Normalize an astronomical timestamp. Naive ephemeris inputs mean UTC."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def local_to_utc(local_time):
-    """Convert local time to UTC"""
-    milan_tz = get_local_timezone()
+    """Convert a local wall time or an identified instant to UTC."""
     if local_time.tzinfo is None:
-        local_time = milan_tz.localize(local_time)
-    return local_time.astimezone(pytz.UTC)
+        local_time = localize(local_time)
+    return local_time.astimezone(UTC)
 
 
 def utc_to_local(utc_time):
-    """Convert UTC time to local time"""
-    milan_tz = get_local_timezone()
-    if utc_time.tzinfo is None:
-        utc_time = pytz.UTC.localize(utc_time)
-    return utc_time.astimezone(milan_tz)
+    """Convert UTC to the observing site at the instant's actual UTC offset."""
+    return as_utc(utc_time).astimezone(get_local_timezone())
 
 
 def calculate_julian_date(dt):
-    """Calculate Julian Date from datetime (UTC)"""
-    if dt.tzinfo is None:
-        dt = pytz.UTC.localize(dt)
-    elif dt.tzinfo != pytz.UTC:
-        dt = dt.astimezone(pytz.UTC)
-        
+    """Calculate Julian Date from datetime (UTC)."""
+    dt = as_utc(dt)
     year, month, day = dt.year, dt.month, dt.day
     if month <= 2:
         year -= 1
@@ -54,10 +94,16 @@ def calculate_julian_date(dt):
     a = year // 100
     b = 2 - a + (a // 4)
     jd = math.floor(365.25 * (year + 4716)) + math.floor(30.6001 * (month + 1)) + day + b - 1524.5
-    jd += (dt.hour + dt.minute/60 + dt.second/3600)/24.0
+    jd += (dt.hour + dt.minute/60 + (dt.second + dt.microsecond/1e6)/3600)/24.0
     return jd
 
 
 def format_time(time):
-    """Format time for display"""
-    return time.strftime("%H:%M") 
+    """Display site time, disambiguating the repeated hour when DST ends."""
+    if time.tzinfo is not None:
+        time = utc_to_local(time)
+        try:
+            localize(time.replace(tzinfo=None))
+        except ValueError:
+            return time.strftime("%H:%M %Z")
+    return time.strftime("%H:%M")

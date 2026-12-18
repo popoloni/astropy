@@ -425,7 +425,10 @@ def advanced_cache(ttl: Optional[float] = None, use_persistent: bool = True,
         cache_instance: Custom cache instance to use
     """
     def decorator(func: Callable) -> Callable:
-        cache = cache_instance or _global_cache
+        # Ephemeral calculations must not inherit results from a previous
+        # run through the global disk-backed cache.
+        cache = cache_instance or (_global_cache if use_persistent else
+                                   MultiLevelCache(enable_persistent=False))
         
         @wraps(func)
         def wrapper(*args, **kwargs):

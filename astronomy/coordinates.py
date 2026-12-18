@@ -11,7 +11,7 @@ def dms_dd(degrees, minutes, seconds):
     A = abs(seconds) / 60
     B = (abs(minutes) + A) / 60
     C = abs(degrees) + B
-    return -C if degrees < 0 or minutes < 0 or seconds < 0 else C
+    return -C if math.copysign(1, degrees) < 0 or minutes < 0 or seconds < 0 else C
 
 
 def dd_dh(decimal_degrees):
@@ -60,54 +60,77 @@ def dh_sec(decimal_hours):
     return 0 if C == 60 else C
 
 
+_NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)"
+_MARKS = str.maketrans({"−": "-", "′": "'", "″": '"', "º": "°"})
+
+
+def _parse_angle(value, hours):
+    """Parse a complete decimal or sexagesimal value without losing a -00 sign."""
+    text = str(value).strip().lower().translate(_MARKS)
+    major_unit, minutes_unit, seconds_unit = ('h', 'm', 's') if hours else ('°d', "m'", 's"')
+    # Only the last component may be fractional. A missing or malformed value
+    # must not silently produce a plausible-looking target at zero.
+    single = re.fullmatch(rf"([+-]?{_NUMBER})\s*[{major_unit}]?", text)
+    if single:
+        angle = float(single[1])
+    else:
+        match = re.fullmatch(
+            rf"([+-]?\d+)(?:\s*[:{major_unit}]\s*|\s+)({_NUMBER})"
+            rf"(?:(?:\s*[:{minutes_unit}]\s*|\s+)({_NUMBER})\s*[{seconds_unit}]?|\s*[{minutes_unit}]?)",
+            text)
+        if not match or (match[3] is not None and '.' in match[2]):
+            raise ValueError(f"Invalid coordinate {value!r}")
+        major, minutes, seconds = float(match[1]), float(match[2]), float(match[3] or 0)
+        if minutes >= 60 or seconds >= 60:
+            raise ValueError(f"Invalid minutes or seconds in {value!r}")
+        angle = dms_dd(major, minutes, seconds)
+    if hours:
+        if not 0 <= angle <= 24:
+            raise ValueError(f"Right ascension outside 0–24 hours: {value!r}")
+        return (angle % 24) * 15
+    if not -90 <= angle <= 90:
+        raise ValueError(f"Declination outside ±90°: {value!r}")
+    return angle
+
+
 def parse_ra(ra_str):
-    """Convert RA from HH:MM format to decimal degrees"""
-    match = re.match(r'(\d+)h\s*(\d+)m', ra_str)
-    if match:
-        hours = float(match.group(1))
-        minutes = float(match.group(2))
-        return (hours + minutes/60) * 15
-    return 0
+    """Convert decimal hours, HH:MM[:SS] or h/m/s notation to degrees."""
+    return _parse_angle(ra_str, hours=True)
 
 
 def parse_dec(dec_str):
-    """Convert Dec from DD:MM format to decimal degrees"""
-    match = re.match(r'([+-]?\d+)°?\s*(\d+)?\'?', dec_str)
-    if match:
-        degrees = float(match.group(1))
-        minutes = float(match.group(2)) if match.group(2) else 0
-        return degrees + minutes/60 * (1 if degrees >= 0 else -1)
-    match = re.match(r'([+-]?\d+)°?', dec_str)
-    if match:
-        return float(match.group(1))
-    return 0
+    """Convert decimal degrees, ±DD:MM[:SS] or degree/minute/second notation."""
+    return _parse_angle(dec_str, hours=False)
+
+
+_RECTANGLE = re.compile(
+    rf"""({_NUMBER})\s*([°'"]?)\s*[xX×]\s*({_NUMBER})\s*([°'"]?)""")
+_UNITS_PER_DEGREE = {'°': 1, "'": 60, '"': 3600}
+
+
+def parse_fov_dimensions(fov_str):
+    """Rectangles in degrees. One unit applies to both axes, absent units mean arcminutes."""
+    dimensions = []
+    if not isinstance(fov_str, str):
+        return dimensions
+    for part in fov_str.translate(_MARKS).split(','):
+        match = _RECTANGLE.fullmatch(part.strip())
+        if not match:
+            continue
+        x, unit_x, y, unit_y = match.groups()
+        width = float(x) / _UNITS_PER_DEGREE[unit_x or unit_y or "'"]
+        height = float(y) / _UNITS_PER_DEGREE[unit_y or unit_x or "'"]
+        if 0 < width < math.inf and 0 < height < math.inf:
+            dimensions.append((width, height))
+    return dimensions
 
 
 def parse_fov(fov_str):
-    """Parse FOV string and return list of areas in square arcminutes"""
-    if not fov_str:
-        return []
-    
-    fov_list = fov_str.split(',')
-    areas = []
-    
-    for fov in fov_list:
-        fov = fov.strip()
-        match = re.match(r'([\d.]+)(?:°|\')?x([\d.]+)(?:°|\')?', fov)
-        if match:
-            width = float(match.group(1))
-            height = float(match.group(2))
-            
-            if '°' in fov:
-                width *= 60
-                height *= 60
-                
-            areas.append(width * height)
-    
-    return areas
+    """Return one area in square arcminutes per rectangular field."""
+    return [(width * 60) * (height * 60)
+            for width, height in parse_fov_dimensions(fov_str)]
 
 
 def calculate_total_area(fov_str):
-    """Calculate total area from FOV string"""
-    areas = parse_fov(fov_str)
-    return sum(areas) if areas else 0 
+    """Sum rectangular fields in square arcminutes."""
+    return sum(parse_fov(fov_str))

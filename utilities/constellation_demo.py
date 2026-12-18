@@ -123,8 +123,8 @@ def interactive_mode():
                 break
             
             if constellation_id in available:
-                            print(f"\nVisualizing {constellation_id}...")
-            visualizer.plot_constellation(constellation_id, use_dso_colors=True, show_ellipses=True)
+                print(f"\nVisualizing {constellation_id}...")
+                visualizer.plot_constellation(constellation_id, use_dso_colors=True, show_ellipses=True)
             else:
                 print(f"Constellation '{constellation_id}' not found. Please try again.")
                 

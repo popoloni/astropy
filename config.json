@@ -93,6 +93,8 @@
         "cache_calculations": true
     },
     "ios": {
+        "default_location": "milano",
+        "default_scope": "vespera_passenger",
         "memory_optimization": true,
         "matplotlib_backend": "Agg",
         "numpy_optimization": true,

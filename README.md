@@ -1,13 +1,34 @@
-# 🌟 **Astronomical Observation Planning System**
+# AstroScope · Balcony night planner
 
-**A comprehensive Python application for automated astronomical observation planning, scheduling, and visualization.**
+Choose a site, camera and mount to plan uninterrupted imaging intervals from dusk to dawn. The iOS app and multi-night script share geometry, local time, target selection, exposure progress, seven scheduling strategies and reporting. The default opening uses the configured angular limits with 0.5° inward clearance. Replace these estimates with measurements at the imaging lens.
 
-[![Python Version](https://img.shields.io/badge/python-3.8%2B-blue)](https://python.org)
-[![Architecture](https://img.shields.io/badge/architecture-modular-green)](./documentation/architecture/)
-[![License](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
-[![Status](https://img.shields.io/badge/status-production%20ready-brightgreen)](README.md)
+**Balcony 1.4.1** opens the current observing night in Sky with Milano and Vespera Passenger, initially without a selected object. First visible is the initial target order. It remembers the last working setup and active views, supports full-screen sky exploration, and links targets and mosaic members to Wikipedia. See [the launch and upgrade instructions](mobile_app/README.md).
 
----
+**Balcony 1.3** adds observatory Bortle and SQM, camera filters and gain, time-dependent lunar sky brightness and balanced mosaic exposure estimates. Read the [exposure guide](documentation/EXPOSURE.md) and [mobile instructions](mobile_app/README.md).
+
+## iPhone and iPad
+
+Open the entire extracted project in Pythonista 3.4 or Juno 5. Run [mobile_app/main.py](mobile_app/main.py) and leave the script running. No pip installation is required. See the [iOS launch and field guide](mobile_app/README.md).
+
+- [Measure an opening and check edge crossings](documentation/BALCONY.md)
+- [Register wide photos or import a plate solution](documentation/PHOTO.md)
+- [Instrument fields, sensors, mounts and manufacturer sources](documentation/INSTRUMENTS.md)
+- [Schedules, scoring and the integration log](documentation/IMAGING.md)
+
+## Desktop
+
+From this directory, the report runs with system time-zone data and the Python standard library. Use a fresh project or copy your `observatory.json` file to reproduce a calibrated setup. A later evening's accepted time is never credited to an earlier one.
+
+```sh
+python3 -S astromultinightplanner.py --report-only --date 2026-10-24 --location milano --scope dwarf_mini --mount eq --schedule best_imaging_window
+python3 -S astromultinightplanner.py --report-only --date 2026-10-24 --location milano --scope vespera_passenger --mount altaz
+```
+
+With Matplotlib installed, omit `-S` and `--report-only` for [desktop altitude, trajectory and schedule charts](plots/README.md). See `--help` for overrides. To rebuild the phone package from this checkout, run `python3 -S utilities/build_ios.py`. The desktop dependencies and reference tests are never bundled in the mobile ZIP.
+
+## Earlier project documentation
+
+The following sections describe the original project, legacy entry points and optional tools. Use the guides above for current night planning, setup, field limits and iOS installation.
 
 ## 📋 **Table of Contents**
 
@@ -43,10 +64,10 @@ This astronomical observation planning system provides intelligent automation fo
 - **Intelligent Scheduling**: 6 optimization strategies (longest duration, maximum objects, optimal SNR, etc.)
 - **Visibility Filtering**: Core `filter_visible_objects` function for altitude/azimuth constraint enforcement
 - **Astrophotography Planning**: Essential visibility filtering for planning observation nights
-- **🆕 Enhanced Mosaic Analysis**: Completely rewritten algorithm finds 100% more mosaic groups with adaptive FOV margins
+- **🆕 Enhanced Mosaic Analysis**: Checks the target footprints and simultaneous visibility
   - **Pair-first optimization**: Detects all viable object pairs before attempting larger groups
-  - **Intelligent margins**: 2-5% adaptive safety margins (vs. previous 10% conservative margins)
-  - **Reduced time requirements**: 1.0h minimum visibility for mosaics (vs. 2.0h for standalone)
+  - **Intelligent margins**: 2% guard against the field boundary
+  - **Reduced time requirements**: Shared duration must reach the larger of 0.8 hours or half the minimum imaging window
   - **Fixed visualization**: Proper group numbering (1-6) with distinct colors
   - **Complete Sagittarius coverage**: Now detects M8-M20, M16-M17, M24-M25 pairs
 - **Moon Interference Detection**: Real-time moon proximity analysis
@@ -176,34 +197,12 @@ astropy/
 │   ├── run_report_only.py      # Report-only wrapper
 │   ├── run_telescope_analysis.py # Telescope analysis and listing
 │   └── run_with_plots.py       # Full plotting wrapper
-├── 📁 mobile_app/        # 🧪 **EXPERIMENTAL** native mobile app (⚠️ UNSTABLE)
-│   ├── main.py          # Kivy-based mobile app entry point
-│   ├── buildozer.spec   # Android build configuration
-│   ├── requirements.txt # Mobile app dependencies
-│   ├── scope_data.json  # Mobile app scope configuration
-│   ├── screens/         # Mobile app screen implementations
-│   │   ├── home_screen.py        # Main dashboard screen
-│   │   ├── targets_screen.py     # Target selection screen
-│   │   ├── target_detail_screen.py # Individual target details
-│   │   ├── mosaic_screen.py      # Mosaic planning screen
-│   │   ├── settings_screen.py    # App settings screen
-│   │   ├── reports_screen.py     # Report generation screen
-│   │   ├── session_planner_screen.py # Session planning screen
-│   │   └── scope_selection_screen.py # Telescope selection screen
-│   ├── widgets/         # Custom mobile UI widgets
-│   │   └── plot_widget.py        # Custom plotting widget
-│   ├── utils/           # Mobile app utilities
-│   │   ├── app_state.py          # Centralized state management
-│   │   ├── location_manager.py   # GPS and location handling
-│   │   ├── session_planner.py    # Session planning logic
-│   │   ├── smart_scopes.py       # Intelligent scope recommendations
-│   │   ├── advanced_filter.py    # Advanced filtering capabilities
-│   │   ├── plotting.py           # Mobile-optimized plotting
-│   │   ├── reports.py            # Report generation utilities
-│   │   ├── gesture_manager.py    # Touch gesture handling
-│   │   └── theme_manager.py      # UI theme management
-│   ├── assets/          # Mobile app assets and icons
-│   └── README.md        # Mobile app documentation
+├── 📁 mobile_app/        # Pythonista and Juno interface
+│   ├── main.py           # Run this file on iOS
+│   ├── ios_app.py        # Local planner and read-only HTTP endpoints
+│   ├── planner.html      # Touch controls and interactive charts
+│   ├── kivy_main.py      # Separate Kivy prototype
+│   └── README.md         # Installation and controls
 ├── 📁 plots/             # 🆕 Shared plotting library system
 │   ├── base.py          # Core plotting functions and setup
 │   ├── trajectory/      # Trajectory plotting modules
@@ -293,103 +292,34 @@ The system uses comprehensive configuration files to manage all aspects of obser
 - **Performance Metrics**: Weight, price, resolution, and imaging specifications
 - **Sensor Details**: Sony IMX462/585/678/415 sensors with CMOS/STARVIS 2 technology
 
-### **📱 Implementation Layers**
+### Observing nights and visibility
 
-The system supports three distinct implementation approaches:
+The evening date belongs to the selected site. The clock comes from its IANA time zone
+in `config.json`. With no date, the planner selects the full night in progress or the
+upcoming night once dawn has passed. An explicit `--date YYYY-MM-DD` always selects
+that evening. With `--simulate-time HH:MM`, the date identifies the local clock reading
+instead. Ambiguous or nonexistent simulated times raise a descriptive error.
 
-#### **1. 🖥️ Desktop Implementation**
-- **Primary Interface**: Command-line with parameters
-- **Usage**: `python astronightplanner.py --date 2024-08-15 --schedule max_objects`
-- **Target**: Desktop/laptop users with full Python environment
+The planner computes solar crossings for the selected civil (−6°), nautical (−12°)
+or astronomical (−18°) twilight. It samples each object once a minute, intersects
+darkness with altitude and azimuth limits and keeps separate intervals for gaps.
+Elapsed durations and schedules use UTC. Local labels distinguish the two autumn
+hours. A night without a crossing at the chosen altitude is reported explicitly.
 
-#### **2. 📱 iOS Pythonista Implementation** ✅ **Current Mobile Solution**
-- **Purpose**: Wrapper scripts to avoid typing command-line parameters in iOS Pythonista
-- **Usage**: `exec(open('wrappers/run_longest_duration.py').read())`
-- **Status**: ✅ Fully tested and working (10/10 wrapper scripts functional)
-- **Target**: iOS users running Python scripts in Pythonista app
-
-#### **3. 📲 Future Native Mobile App** 🧪 **Experimental**
-- **Concept**: Dedicated iOS app with native UI (not Pythonista-based)
-- **Status**: 🧪 Experimental - Not fully tested yet
-- **Goal**: Standalone mobile application with touch-optimized interface
-- **Target**: iOS users wanting a native app experience
-
----
-
-## 📱 **Experimental Mobile App**
-
-> **🧪 EXPERIMENTAL FEATURE**: The native mobile app is a separate implementation currently in development and not fully tested. For production use, please use the desktop version or iOS Pythonista wrapper scripts.
-
-### **📋 App Overview**
-
-The experimental mobile app (`mobile_app/`) provides a Kivy-based native mobile interface with the following screens and features:
-
-#### **🏠 Main Screens:**
-- **Home Screen** (`home_screen.py`) - Dashboard with tonight's best targets and quick access
-- **Targets Screen** (`targets_screen.py`) - Browse and filter available celestial objects
-- **Target Detail Screen** (`target_detail_screen.py`) - Detailed information for individual objects
-- **Mosaic Screen** (`mosaic_screen.py`) - Mosaic imaging planning and visualization
-- **Session Planner Screen** (`session_planner_screen.py`) - Complete observation session planning
-- **Settings Screen** (`settings_screen.py`) - App configuration and preferences
-- **Reports Screen** (`reports_screen.py`) - Generate and view observation reports
-- **Scope Selection Screen** (`scope_selection_screen.py`) - Choose telescope configuration
-
-#### **🎨 User Experience Features:**
-- **Touch-Optimized Interface** - Designed for mobile interaction patterns
-- **Slide Transitions** - Smooth navigation between screens
-- **Progressive Data Loading** - Efficient data loading with progress indicators
-- **Local Storage** - Settings and preferences saved locally
-- **Responsive Design** - Adapts to different screen sizes
-- **Dark Mode Support** - Optimized for night-time use
-
-#### **⚙️ Technical Implementation:**
-- **Framework**: Kivy (Python-based mobile framework)
-- **Build System**: Buildozer for Android packaging
-- **Architecture**: Screen-based navigation with shared app state
-- **Data Integration**: Uses existing astropy core modules
-- **Configuration**: Dedicated `scope_data.json` for mobile-specific settings
-
-#### **📖 Mobile App Documentation:**
-For comprehensive mobile app information, including detailed UX documentation and screen descriptions, see:
-
-**📁 [Mobile App README](mobile_app/README.md)** - Complete mobile app documentation including:
-- **Screen Documentation**: Detailed UX flows and interface descriptions for all 8 screens
-- **User Experience Guide**: Touch interactions, navigation patterns, and mobile-optimized workflows
-- **Setup Instructions**: Installation, configuration, and development environment setup
-- **Technical Architecture**: Implementation details, state management, and component structure
-
-**📁 [Mobile App Development Documentation](documentation/mobile-app/README.md)** - Additional development resources:
-- **Setup Guide**: Installation and configuration instructions
-- **Development Guide**: Contributing to mobile app development
-- **Testing Results**: Current testing status and known limitations
-
-#### **🚧 Current Status:**
-- **Core Functionality**: Basic screens and navigation implemented
-- **Data Integration**: Connected to existing astropy calculation modules
-- **UI Components**: Custom widgets for astronomical data display
-- **Testing**: Limited testing - not recommended for production use
-- **Platform Support**: Android build configuration available
-
-#### **🔮 Future Development:**
-- **iOS Build Support**: Extend to iOS platform
-- **Enhanced UI**: Improved touch interactions and animations
-- **Offline Capabilities**: Local catalog caching for offline use
-- **Advanced Features**: Real-time sky tracking and notifications
-- **Performance Optimization**: Faster loading and smoother animations
-
-> **📱 For current mobile usage, we recommend using the fully tested iOS Pythonista wrapper scripts instead of the experimental native app.**
-
----
+The configured visibility-list cutoff applies even to multi-night mode. Multi-night
+keeps targets whose recommended exposure may need another session. Mosaics use the
+common windows of their members. Set the minimum to zero in the app to include
+shorter windows, or turn off margins for strict site limits.
 
 ## 🚀 **Quick Start**
 
-### **Prerequisites**
+### **Desktop plotting prerequisites**
 ```bash
 # Python 3.8 or higher
 python --version
 
 # Required packages
-pip install numpy matplotlib pytz
+pip install numpy matplotlib pytz Pillow
 ```
 
 ### **Basic Usage**
@@ -444,7 +374,7 @@ python wrappers/run_telescope_analysis.py # Telescope analysis and listing
 python astromultinightplanner.py          # Mosaic multi-night trajectory planner
 ```
 
-> **💡 Purpose**: These wrapper scripts provide the same functionality as `python astronightplanner.py --parameters` but without needing to type command-line parameters in iOS Pythonista. This is the **current working mobile solution**.
+> **💡 Purpose**: These wrapper scripts provide the same functionality as `python astronightplanner.py --parameters` but without needing to type command-line parameters in iOS Pythonista. For the interactive planner, run [mobile_app/main.py](mobile_app/main.py).
 
 ### **Configuration**
 The system uses `config.json` for all settings:
@@ -532,7 +462,7 @@ The **new mosaic trajectory planner** (`astromultinightplanner.py`) is a special
 
 ### **🆕 What Makes This Special**
 - **Expanded Object Pool**: Includes objects with insufficient time for standalone imaging since they might be perfect for mosaic groups
-- **Smart Group Detection**: Advanced algorithm finds 100% more mosaic groups with adaptive FOV margins
+- **Smart Group Detection**: Checks overlap in both observing time and telescope field of view
 - **Visual Optimization**: Mosaic-specific plots with proper group numbering and distinct colors
 - **Intelligent Scheduling**: Multiple strategies optimized for mosaic group planning
 
@@ -547,7 +477,7 @@ python astromultinightplanner.py
 
 ### **Technical Details**
 - **Origin**: Evolved from `wrappers/run_mosaic_plots.py` → moved to root directory
-- **Multi-Night Analysis**: Automatically enables `FORCE_MULTI_NIGHT_MODE=true`
+- **Multi-Night Analysis**: Passes multi-night mode directly to the shared planner
 - **Mosaic Parameters**: Uses `--mosaic --no-duplicates` for optimal visualization
 - **Integration**: Uses integrated mosaic functionality from `astronightplanner.py`
 
@@ -662,7 +592,7 @@ import run_mosaic_analysis
 > **📱 iOS Pythonista**: Wrapper scripts are designed specifically for iOS Pythonista to simplify running astronightplanner.py without typing parameters. Fully functional on iOS devices with Pythonista installed.
 
 #### **📱 Experimental Mobile App - 🧪 EXPERIMENTAL**
-> **⚠️ Experimental Feature**: A separate native mobile app implementation is in development but not fully tested yet. This is different from the fully functional iOS Pythonista compatibility above.
+> The [mobile planner](mobile_app/README.md) runs in Pythonista or Juno. The original Kivy prototype remains separate.
 
 ---
 
@@ -805,7 +735,7 @@ Comprehensive documentation is available in the `documentation/` folder:
 - **📋 [Project Documentation](documentation/project/)** - Project plans and specifications
 - **🧹 [Cleanup Documentation](documentation/CLEANUP_README.md)** - Maintenance and cleanup procedures
 - **🌌 [Visualization](documentation/visualization/)** - Constellation visualization guides and technical docs
-- **📱 [Mobile App Features](documentation/mobile-app/)** - iOS Pythonista compatibility & **🧪 experimental mobile app**
+- **[Mobile app](mobile_app/README.md)** – Pythonista and Juno setup
 - **⭐ [Coordinate System Fixes](documentation/coordinate-system-fixes/)** - Major coordinate calculation overhaul documentation
 
 ### **Quick References**
@@ -815,7 +745,7 @@ Comprehensive documentation is available in the `documentation/` folder:
 - **📊 🆕 [Catalog User Guide](documentation/user-guides/CATALOG_USER_GUIDE.md)** - Configurable catalog system (JSON/CSV)
 - **🌌 [Constellation Visualization Guide](documentation/visualization/CONSTELLATION_VISUALIZER_GUIDE.md)** - Complete SVG constellation visualizer guide
 - **[Configuration Guide](documentation/usage/README.md)** - Detailed setup instructions
-- **📱 [Mobile App Setup](documentation/mobile-app/SETUP_GUIDE.md)** - iOS Pythonista setup (current mobile solution)
+- **[Mobile app setup](mobile_app/README.md)** – Pythonista and Juno
 
 ### **Development Documentation**
 - **🔧 [Refactoring Plan](documentation/development/refactoring_plan.md)** - Complete 6-phase refactoring strategy and implementation details
@@ -857,8 +787,8 @@ All 10 wrapper scripts have been thoroughly tested and are working correctly on 
 - **Moon Interference Bug Fix**: Fixed datetime object handling in trajectory plotting functions
 - **Plotting Compatibility**: Enhanced moon interference visualization for all wrapper scripts
 
-### **📱 Experimental Mobile App - 🧪 EXPERIMENTAL**
-A separate native mobile app implementation is in development but not fully tested yet. This is different from the fully functional iOS Pythonista compatibility above.
+### Interactive iOS app
+See [mobile_app/README.md](mobile_app/README.md) for the offline iOS guide.
 
 ---
 

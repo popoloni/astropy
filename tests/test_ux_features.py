@@ -1,324 +1,229 @@
-#!/usr/bin/env python3
-"""
-UX Features Test Suite
-Comprehensive testing for gesture controls and theme system
-"""
+"""Headless tests of the retained Kivy gesture and theme managers."""
 
+import importlib.util
+import math
+from pathlib import Path
 import sys
-import os
+import tempfile
+from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch, MagicMock
+from unittest.mock import Mock, patch
 
-# Add mobile app to path
-root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(root_dir, 'mobile_app'))
 
-class TestGestureManager(unittest.TestCase):
-    """Test gesture manager functionality"""
-    
+class _Vector:
+    """The small subset of kivy.vector.Vector used for touch coordinates."""
+
+    def __init__(self, pos):
+        self.x, self.y = pos
+
+    def __sub__(self, other):
+        return _Vector((self.x - other.x, self.y - other.y))
+
+    def length(self):
+        return math.hypot(self.x, self.y)
+
+    def distance(self, other):
+        return (self - other).length()
+
+
+def _load(name):
+    # A private module per test keeps Kivy doubles and theme singletons out
+    # of the app's package namespace, even if a real Kivy is already loaded.
+    path = Path(__file__).resolve().parents[1] / 'mobile_app' / 'utils' / (name + '.py')
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class _UXTest(unittest.TestCase):
     def setUp(self):
-        """Set up test environment"""
-        # Mock Kivy dependencies
-        sys.modules['kivy'] = Mock()
-        sys.modules['kivy.vector'] = Mock()
-        sys.modules['kivy.clock'] = Mock()
-        sys.modules['kivy.logger'] = Mock()
-        
-        from utils.gesture_manager import GestureManager
-        self.gesture_manager = GestureManager()
-    
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        app = SimpleNamespace(user_data_dir=directory.name)
+        self.clock, self.log = Mock(), Mock()
+        with patch.dict(sys.modules, {
+            'kivy': SimpleNamespace(),
+            'kivy.event': SimpleNamespace(EventDispatcher=object),
+            'kivy.properties': SimpleNamespace(NumericProperty=float, BooleanProperty=bool),
+            'kivy.clock': SimpleNamespace(Clock=self.clock),
+            'kivy.vector': SimpleNamespace(Vector=_Vector),
+            'kivy.logger': SimpleNamespace(Logger=self.log),
+            'kivy.app': SimpleNamespace(App=SimpleNamespace(get_running_app=lambda: app)),
+        }):
+            self.gestures = _load('gesture_manager')
+            self.themes = _load('theme_manager')
+        self.manager = self.gestures.GestureManager()
+
+    def touch(self, dx=0, start=1):
+        touch = SimpleNamespace(id=1, pos=(200, 80), time_start=start, time_end=start + 0.25)
+        self.manager.on_touch_down(touch)
+        touch.pos = (200 + dx, 80)
+        self.manager.on_touch_move(touch)
+        self.manager.on_touch_up(touch)
+
+
+class TestGestureManager(_UXTest):
     def test_gesture_manager_creation(self):
-        """Test gesture manager can be created"""
-        self.assertIsNotNone(self.gesture_manager)
-        self.assertIsNotNone(self.gesture_manager.sensitivity_config)
-    
+        self.assertEqual(self.manager.touches, {})
+        self.assertEqual(self.manager.swipe_threshold, 100)
+        self.assertEqual(self.manager.long_press_time, 0.8)
+        self.assertEqual(self.manager.double_tap_time, 0.3)
+
     def test_sensitivity_configuration(self):
-        """Test gesture sensitivity configuration"""
-        config = {
-            'swipe_threshold': 100,
-            'long_press_duration': 1.0,
-            'double_tap_interval': 0.3
-        }
-        
-        from utils.gesture_manager import GestureManager
-        manager = GestureManager(sensitivity_config=config)
-        
-        self.assertEqual(manager.sensitivity_config['swipe_threshold'], 100)
-        self.assertEqual(manager.sensitivity_config['long_press_duration'], 1.0)
-        self.assertEqual(manager.sensitivity_config['double_tap_interval'], 0.3)
-    
+        self.manager.swipe_threshold = 125
+        self.manager.long_press_time = 1.0
+        self.manager.double_tap_time = 0.5
+        swipe, double = Mock(), Mock()
+        self.manager.register_gesture('swipe_left', swipe)
+        self.manager.register_gesture('double_tap', double)
+        self.touch(-120)
+        swipe.assert_not_called()
+        self.touch(-130)
+        swipe.assert_called_once()
+        self.touch(start=2)
+        self.touch(start=2.4)
+        double.assert_called_once()
+        self.assertEqual(self.clock.schedule_once.call_args.args[1], 1.0)
+
     def test_callback_registration(self):
-        """Test gesture callback registration"""
         callback = Mock()
-        self.gesture_manager.register_callback('swipe_left', callback)
-        
-        # Verify callback is registered
-        self.assertIn('swipe_left', self.gesture_manager.callbacks)
-        self.assertEqual(self.gesture_manager.callbacks['swipe_left'], callback)
+        self.manager.register_gesture('swipe_left', callback)
+        self.assertEqual(self.manager.gesture_callbacks['swipe_left'], [callback])
+        self.touch(-150)
+        self.manager.unregister_gesture('swipe_left', callback)
+        self.touch(-150)
+        callback.assert_called_once()
+        self.assertEqual(self.manager.touches, {})
 
-class TestThemeManager(unittest.TestCase):
-    """Test theme manager functionality"""
-    
+
+class TestThemeManager(_UXTest):
     def setUp(self):
-        """Set up test environment"""
-        # Mock Kivy dependencies
-        sys.modules['kivy'] = Mock()
-        sys.modules['kivy.logger'] = Mock()
-        
-        from utils.theme_manager import ThemeManager
-        self.theme_manager = ThemeManager()
-    
+        super().setUp()
+        self.theme = self.themes.ThemeManager()
+
     def test_theme_manager_creation(self):
-        """Test theme manager can be created"""
-        self.assertIsNotNone(self.theme_manager)
-        self.assertIsNotNone(self.theme_manager.themes)
-        self.assertIsNotNone(self.theme_manager.current_theme)
-    
+        self.assertEqual(self.theme.get_current_theme(), 'light')
+        self.assertIn(self.theme.current_theme, self.theme.themes)
+
     def test_available_themes(self):
-        """Test available themes"""
-        themes = self.theme_manager.get_available_themes()
-        
+        themes = self.theme.get_available_themes()
         self.assertIsInstance(themes, list)
-        self.assertGreater(len(themes), 0)
-        
-        # Check required themes exist
-        theme_ids = [theme['id'] for theme in themes]
-        self.assertIn('light', theme_ids)
-        self.assertIn('dark', theme_ids)
-        self.assertIn('red_night', theme_ids)
-    
+        self.assertTrue({'light', 'dark', 'red'} <= {t['id'] for t in themes})
+        self.assertTrue(self.theme.set_theme('red'))
+        self.assertTrue(self.theme.is_red_theme())
+        self.assertTrue(self.theme.is_dark_theme())
+
     def test_theme_switching(self):
-        """Test theme switching functionality"""
-        original_theme = self.theme_manager.current_theme
-        
-        # Switch to different theme
-        new_theme = 'dark' if original_theme != 'dark' else 'light'
-        success = self.theme_manager.set_theme(new_theme)
-        
-        self.assertTrue(success)
-        self.assertEqual(self.theme_manager.current_theme, new_theme)
-        
-        # Switch back
-        self.theme_manager.set_theme(original_theme)
-        self.assertEqual(self.theme_manager.current_theme, original_theme)
-    
-    def test_invalid_theme(self):
-        """Test handling of invalid theme"""
-        success = self.theme_manager.set_theme('invalid_theme')
-        self.assertFalse(success)
-    
-    def test_color_retrieval(self):
-        """Test color retrieval from themes"""
-        color = self.theme_manager.get_color('background_primary')
-        self.assertIsNotNone(color)
-        self.assertIsInstance(color, (list, tuple))
-        self.assertEqual(len(color), 4)  # RGBA
-        
-        # Test all color values are between 0 and 1
-        for value in color:
-            self.assertGreaterEqual(value, 0)
-            self.assertLessEqual(value, 1)
-    
-    def test_theme_metadata(self):
-        """Test theme metadata"""
-        themes = self.theme_manager.get_available_themes()
-        
-        for theme in themes:
-            self.assertIn('id', theme)
-            self.assertIn('name', theme)
-            self.assertIn('description', theme)
-            self.assertIn('current', theme)
-            
-            self.assertIsInstance(theme['id'], str)
-            self.assertIsInstance(theme['name'], str)
-            self.assertIsInstance(theme['description'], str)
-            self.assertIsInstance(theme['current'], bool)
-
-class TestAstronomyGestures(unittest.TestCase):
-    """Test astronomy-specific gesture patterns"""
-    
-    def setUp(self):
-        """Set up test environment"""
-        # Mock Kivy dependencies
-        sys.modules['kivy'] = Mock()
-        sys.modules['kivy.logger'] = Mock()
-        
-        from utils.gesture_manager import AstronomyGestures
-        self.astronomy_gestures = AstronomyGestures()
-    
-    def test_astronomy_gestures_creation(self):
-        """Test astronomy gestures can be created"""
-        self.assertIsNotNone(self.astronomy_gestures)
-    
-    def test_gesture_patterns(self):
-        """Test gesture patterns are available"""
-        patterns = self.astronomy_gestures.get_gesture_patterns()
-        
-        self.assertIsInstance(patterns, dict)
-        self.assertGreater(len(patterns), 0)
-        
-        # Check for expected patterns
-        expected_patterns = [
-            'target_add_to_plan',
-            'target_remove_from_plan',
-            'target_view_details',
-            'target_toggle_planned'
-        ]
-        
-        for pattern in expected_patterns:
-            self.assertIn(pattern, patterns)
-    
-    def test_pattern_metadata(self):
-        """Test pattern metadata structure"""
-        patterns = self.astronomy_gestures.get_gesture_patterns()
-        
-        for pattern_name, pattern_info in patterns.items():
-            self.assertIsInstance(pattern_info, dict)
-            self.assertIn('gesture', pattern_info)
-            self.assertIn('description', pattern_info)
-
-class TestIntegration(unittest.TestCase):
-    """Test integration between components"""
-    
-    def setUp(self):
-        """Set up test environment"""
-        # Mock Kivy dependencies
-        sys.modules['kivy'] = Mock()
-        sys.modules['kivy.logger'] = Mock()
-        sys.modules['kivy.vector'] = Mock()
-        sys.modules['kivy.clock'] = Mock()
-    
-    def test_theme_manager_singleton(self):
-        """Test theme manager singleton pattern"""
-        from utils.theme_manager import get_theme_manager
-        
-        manager1 = get_theme_manager()
-        manager2 = get_theme_manager()
-        
-        self.assertIs(manager1, manager2)
-    
-    def test_gesture_and_theme_compatibility(self):
-        """Test gesture manager and theme manager work together"""
-        from utils.gesture_manager import GestureManager
-        from utils.theme_manager import get_theme_manager
-        
-        gesture_manager = GestureManager()
-        theme_manager = get_theme_manager()
-        
-        # Both should be created successfully
-        self.assertIsNotNone(gesture_manager)
-        self.assertIsNotNone(theme_manager)
-        
-        # Theme switching shouldn't affect gesture manager
-        original_theme = theme_manager.current_theme
-        theme_manager.set_theme('dark')
-        
-        # Gesture manager should still work
         callback = Mock()
-        gesture_manager.register_callback('swipe_left', callback)
-        self.assertIn('swipe_left', gesture_manager.callbacks)
-        
-        # Restore theme
-        theme_manager.set_theme(original_theme)
+        self.theme.register_theme_callback(callback)
+        self.assertTrue(self.theme.set_theme('dark'))
+        callback.assert_called_once_with('light', 'dark')
+        self.assertEqual(self.theme.current_theme, 'dark')
+        self.assertEqual(self.themes.ThemeManager().current_theme, 'dark')
+        self.assertTrue(self.theme.set_theme('light'))
+        self.assertEqual(self.theme.current_theme, 'light')
 
-class TestErrorHandling(unittest.TestCase):
-    """Test error handling in UX components"""
-    
+    def test_invalid_theme(self):
+        self.assertFalse(self.theme.set_theme('invalid_theme'))
+        self.assertEqual(self.theme.current_theme, 'light')
+
+    def test_color_retrieval(self):
+        for theme in self.theme.themes:
+            self.theme.set_theme(theme)
+            color = self.theme.get_color('background_primary')
+            self.assertIsInstance(color, (list, tuple))
+            self.assertEqual(len(color), 4)
+            self.assertTrue(all(0 <= value <= 1 for value in color))
+
+    def test_theme_metadata(self):
+        for theme in self.theme.get_available_themes():
+            for field in ('id', 'name', 'description'):
+                self.assertIsInstance(theme[field], str)
+                self.assertTrue(theme[field])
+            self.assertIs(theme['current'], theme['id'] == self.theme.current_theme)
+
+
+class TestAstronomyGestures(_UXTest):
     def setUp(self):
-        """Set up test environment"""
-        # Mock Kivy dependencies
-        sys.modules['kivy'] = Mock()
-        sys.modules['kivy.logger'] = Mock()
-        sys.modules['kivy.vector'] = Mock()
-        sys.modules['kivy.clock'] = Mock()
-    
+        super().setUp()
+        self.widget = SimpleNamespace(gesture_manager=self.manager)
+        self.patterns = self.gestures.AstronomyGestures()
+
+    def test_screen_gestures(self):
+        app = Mock()
+        self.patterns.setup_screen_navigation(self.widget, app)
+        self.touch(150)
+        self.touch(-150)
+        self.touch(start=2)
+        self.touch(start=2.2)
+        app.go_back.assert_called_once_with()
+        app.go_forward.assert_called_once_with()
+        app.refresh_data.assert_called_once_with()
+
+    def test_target_gestures_and_metadata(self):
+        add, remove, details = Mock(), Mock(), Mock()
+        self.patterns.setup_target_gestures(self.widget, {
+            'add_to_planned': add, 'remove': remove, 'show_details': details,
+        })
+        self.touch(150)
+        self.touch(-150)
+        add.assert_called_once_with(dict(start_pos=(200, 80), end_pos=(350, 80),
+                                         distance=150, velocity=600, direction=0))
+        remove.assert_called_once_with(dict(start_pos=(200, 80), end_pos=(50, 80),
+                                            distance=150, velocity=600, direction=180))
+        self.manager.on_touch_down(SimpleNamespace(id=2, pos=(10, 20), time_start=3))
+        self.clock.schedule_once.call_args.args[0](0.8)
+        details.assert_called_once_with({'pos': (10, 20), 'duration': 0.8})
+
+    def test_list_quick_action(self):
+        quick_action = Mock()
+        self.patterns.setup_list_gestures(self.widget, {'double_tap': quick_action})
+        self.touch(start=1)
+        quick_action.assert_not_called()
+        self.touch(start=1.2)
+        quick_action.assert_called_once_with({'pos': (200, 80), 'time': 1.45})
+
+
+class TestIntegration(_UXTest):
+    def test_theme_manager_singleton(self):
+        self.assertIs(self.themes.get_theme_manager(), self.themes.get_theme_manager())
+
+    def test_gesture_and_theme_compatibility(self):
+        callback = Mock()
+        self.manager.register_gesture('swipe_left', callback)
+        theme = self.themes.get_theme_manager()
+        self.assertTrue(theme.set_theme('dark'))
+        self.touch(-150)
+        callback.assert_called_once()
+
+
+class TestErrorHandling(_UXTest):
     def test_gesture_manager_invalid_config(self):
-        """Test gesture manager with invalid configuration"""
-        from utils.gesture_manager import GestureManager
-        
-        # Should handle invalid config gracefully
-        invalid_config = {'invalid_key': 'invalid_value'}
-        manager = GestureManager(sensitivity_config=invalid_config)
-        
-        self.assertIsNotNone(manager)
-        # Should fall back to defaults for missing keys
-        self.assertIn('swipe_threshold', manager.sensitivity_config)
-    
+        self.manager.register_gesture('invalid_key', Mock())
+        self.assertNotIn('invalid_key', self.manager.gesture_callbacks)
+        self.log.warning.assert_called_once()
+        self.assertEqual(self.manager.swipe_threshold, 100)
+
     def test_theme_manager_missing_colors(self):
-        """Test theme manager with missing color definitions"""
-        from utils.theme_manager import ThemeManager
-        
-        manager = ThemeManager()
-        
-        # Should handle missing colors gracefully
-        color = manager.get_color('nonexistent_color')
-        self.assertIsNotNone(color)  # Should return default color
-    
+        color = self.themes.ThemeManager().get_color('nonexistent_color')
+        self.assertEqual(color, (0.5, 0.5, 0.5, 1.0))
+
     def test_callback_error_handling(self):
-        """Test gesture callback error handling"""
-        from utils.gesture_manager import GestureManager
-        
-        manager = GestureManager()
-        
-        # Register callback that raises exception
-        def error_callback(*args, **kwargs):
-            raise Exception("Test error")
-        
-        manager.register_callback('swipe_left', error_callback)
-        
-        # Should handle callback errors gracefully
-        # (This would be tested with actual gesture detection)
-        self.assertIn('swipe_left', manager.callbacks)
+        broken = Mock(side_effect=RuntimeError('Test error'))
+        following = Mock()
+        self.manager.register_gesture('swipe_left', broken)
+        self.manager.register_gesture('swipe_left', following)
+        self.touch(-150)
+        broken.assert_called_once()
+        self.log.error.assert_called_once()
+        following.assert_called_once_with(broken.call_args.args[0])
+
 
 def run_tests():
-    """Run all UX feature tests"""
-    print("UX Features Test Suite")
-    print("=" * 50)
-    
-    # Create test suite
-    test_classes = [
-        TestGestureManager,
-        TestThemeManager,
-        TestAstronomyGestures,
-        TestIntegration,
-        TestErrorHandling
-    ]
-    
-    suite = unittest.TestSuite()
-    
-    for test_class in test_classes:
-        tests = unittest.TestLoader().loadTestsFromTestCase(test_class)
-        suite.addTests(tests)
-    
-    # Run tests
-    runner = unittest.TextTestRunner(verbosity=2)
-    result = runner.run(suite)
-    
-    # Print summary
-    print("\n" + "=" * 50)
-    print(f"Tests run: {result.testsRun}")
-    print(f"Failures: {len(result.failures)}")
-    print(f"Errors: {len(result.errors)}")
-    
-    if result.failures:
-        print("\nFailures:")
-        for test, traceback in result.failures:
-            print(f"- {test}: {traceback}")
-    
-    if result.errors:
-        print("\nErrors:")
-        for test, traceback in result.errors:
-            print(f"- {test}: {traceback}")
-    
-    success = len(result.failures) == 0 and len(result.errors) == 0
-    
-    if success:
-        print("\n🎉 All UX feature tests passed!")
-    else:
-        print("\n❌ Some UX feature tests failed")
-    
-    return success
+    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
+    return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
+
 
 if __name__ == '__main__':
-    success = run_tests()
-    sys.exit(0 if success else 1)
+    sys.exit(0 if run_tests() else 1)

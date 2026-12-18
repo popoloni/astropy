@@ -6,15 +6,12 @@ interface, touch-friendly controls, and performance optimizations for mobile dev
 """
 
 import matplotlib.pyplot as plt
-import matplotlib.dates as mdates
 from matplotlib.patches import Patch
-from matplotlib.dates import DateFormatter
-import numpy as np
-import pytz
-from datetime import datetime, timedelta
 import logging
 
+from astronomy import find_visibility_window, local_to_utc
 from ..utils.common import get_abbreviated_name
+from .desktop import _night_axis
 
 # Mobile-specific constants
 MOBILE_FIGURE_SIZE = (8, 6)
@@ -146,42 +143,10 @@ class MobileVisibilityPlotter:
             fig = plt.figure(figsize=self.figure_size, dpi=self.dpi)
             ax = fig.add_subplot(111)
             
-            # Simple chart setup
-            ax.set_title(title, fontsize=MOBILE_TITLE_SIZE, fontweight='bold')
-            ax.set_xlabel('Time', fontsize=MOBILE_LABEL_SIZE)
-            ax.set_ylabel('Objects', fontsize=MOBILE_LABEL_SIZE)
-            
-            # Create simple visibility bars
-            colors = ['#00AA00', '#0066CC', '#FF6600', '#CC00CC', '#FFAA00', '#00CCAA', '#CC6600', '#6600CC']
-            
-            for i, obj in enumerate(limited_objects):
-                color = colors[i % len(colors)]
-                obj_name = self._get_mobile_object_name(obj)
-                
-                # Simple time-based visibility simulation
-                times = []
-                current_time = start_time
-                time_interval = (end_time - start_time) / 20  # 20 points for mobile
-                
-                while current_time <= end_time:
-                    times.append(current_time)
-                    current_time += time_interval
-                
-                if times:
-                    # Simple bar for the entire period
-                    ax.barh(i, end_time - start_time, left=start_time, 
-                           height=MOBILE_BAR_HEIGHT, color=color, alpha=0.7, 
-                           label=obj_name)
-            
-            # Setup axes
-            ax.set_yticks(range(len(limited_objects)))
-            ax.set_yticklabels([self._get_mobile_object_name(obj) for obj in limited_objects])
-            ax.set_xlim(start_time, end_time)
-            
-            # Time formatting
-            ax.xaxis.set_major_formatter(DateFormatter('%H:%M'))
-            ax.xaxis.set_major_locator(mdates.HourLocator(interval=2))
-            
+            # Use the same windows as the full chart even in compact mode.
+            self._setup_mobile_chart(ax, limited_objects, start_time, end_time, title)
+            self._plot_mobile_visibility_bars(ax, limited_objects, start_time, end_time, None)
+
             # Mobile formatting
             self._apply_mobile_formatting(fig, ax)
             
@@ -194,27 +159,18 @@ class MobileVisibilityPlotter:
 
     def _setup_mobile_chart(self, ax, objects, start_time, end_time, title):
         """Setup mobile-optimized chart axes and formatting"""
-        # Ensure times are in local timezone
         local_tz = self._get_local_timezone()
-        if start_time.tzinfo != local_tz:
-            start_time = start_time.astimezone(local_tz)
-        if end_time.tzinfo != local_tz:
-            end_time = end_time.astimezone(local_tz)
-        
         ax.set_title(title, fontsize=MOBILE_TITLE_SIZE, fontweight='bold')
-        ax.set_xlabel('Time', fontsize=MOBILE_LABEL_SIZE)
+        ax.set_xlabel(f'Time ({local_tz})', fontsize=MOBILE_LABEL_SIZE)
         ax.set_ylabel('Objects', fontsize=MOBILE_LABEL_SIZE)
-        ax.set_xlim(start_time, end_time)
-        
-        # Mobile-friendly time formatting
-        ax.xaxis.set_major_formatter(DateFormatter('%H:%M', tz=local_tz))
-        ax.xaxis.set_major_locator(mdates.HourLocator(interval=2))  # Every 2 hours for mobile
-        
+        _night_axis(ax, local_to_utc(start_time), local_to_utc(end_time), local_tz)
+
         # Simplified grid
         ax.grid(True, axis='x', alpha=MOBILE_GRID_ALPHA)
 
     def _plot_mobile_visibility_bars(self, ax, objects, start_time, end_time, schedule):
         """Plot visibility bars optimized for mobile display"""
+        start_time, end_time = local_to_utc(start_time), local_to_utc(end_time)
         recommended_objects = [obj for _, _, obj in schedule] if schedule else []
         
         for i, obj in enumerate(objects):
@@ -231,14 +187,15 @@ class MobileVisibilityPlotter:
             
             alpha = 0.8 if is_recommended else 0.6
             
-            # Simple visibility bar (no complex moon interference for mobile)
-            ax.barh(i, end_time - start_time, left=start_time, 
-                   height=MOBILE_BAR_HEIGHT, color=color, alpha=alpha)
-            
-            # Add scheduled overlay if applicable
-            if schedule and obj in recommended_objects:
-                self._add_mobile_scheduled_overlay(ax, i, obj, schedule, start_time, end_time)
-        
+            for start, end in find_visibility_window(obj, start_time, end_time):
+                begin = max(start_time, local_to_utc(start))
+                finish = min(end_time, local_to_utc(end))
+                if begin < finish:
+                    ax.barh(i, finish - begin, left=begin, height=MOBILE_BAR_HEIGHT,
+                            color=color, alpha=alpha)
+                    if is_recommended:
+                        self._add_mobile_scheduled_overlay(ax, i, obj, schedule, begin, finish)
+
         # Setup object labels
         ax.set_yticks(range(len(objects)))
         ax.set_yticklabels([self._get_mobile_object_name(obj) for obj in objects])
@@ -247,15 +204,8 @@ class MobileVisibilityPlotter:
         """Add simplified scheduled overlay for mobile"""
         for sched_start, sched_end, sched_obj in schedule:
             if sched_obj == obj:
-                # Ensure times are in local timezone
-                local_tz = self._get_local_timezone()
-                sched_start_local = sched_start.astimezone(local_tz)
-                sched_end_local = sched_end.astimezone(local_tz)
-                
-                # Clip to chart boundaries
-                plot_start = max(sched_start_local, start_time)
-                plot_end = min(sched_end_local, end_time)
-                
+                plot_start = max(local_to_utc(sched_start), start_time)
+                plot_end = min(local_to_utc(sched_end), end_time)
                 if plot_start < plot_end:
                     ax.barh(index, plot_end - plot_start, left=plot_start,
                            height=MOBILE_BAR_HEIGHT * 1.1, color='none',
