@@ -1,2 +1,0 @@
-# No package installation is needed for main.py in Pythonista 3 or Juno 5.
-# The separate desktop Kivy prototype uses requirements-kivy.txt.
