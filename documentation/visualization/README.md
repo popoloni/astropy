@@ -1,104 +1,25 @@
-# Visualization Documentation
+# Star maps and observing charts
 
-This directory contains comprehensive documentation for the constellation visualization tools in the astropy-app project.
+Choose a view according to the question you want to answer.
 
-## 📚 Documentation Files
+| I want to… | Best place to start |
+| --- | --- |
+| See what is visible from my balcony tonight | [AstroScope Sky](../guide/AstroScope_Guide.pdf) with the selected site and instrument |
+| Compare altitude, clearance and scheduled time | [Night chart guide](../usage/TRAJECTORY_IMPROVEMENTS.md) |
+| Save a static map of one constellation or the celestial grid | [SVG export guide](CONSTELLATION_VISUALIZER_GUIDE.md) |
+| Open an individual constellation in a desktop plot | [Matplotlib viewer](LEGACY_CONSTELLATION_DOCS.md) |
 
-### **Main Guides**
-- **[CONSTELLATION_VISUALIZER_GUIDE.md](CONSTELLATION_VISUALIZER_GUIDE.md)** - Complete user guide for the SVG constellation visualizer
-- **[LEGACY_CONSTELLATION_DOCS.md](LEGACY_CONSTELLATION_DOCS.md)** - Previous matplotlib-based documentation (historical reference)
+A static map uses right ascension and declination. To locate those stars in your physical sky, match the site and time in AstroScope and use altitude and azimuth.
 
-### **Technical Documentation**
-- **[VISUALIZATION_IMPROVEMENTS.md](VISUALIZATION_IMPROVEMENTS.md)** - Detailed improvements and enhancements
-- **[ULTRA_HIGH_DPI_SUMMARY.md](ULTRA_HIGH_DPI_SUMMARY.md)** - High-DPI display optimizations
-- **[ULTRA_THIN_FIXES.md](ULTRA_THIN_FIXES.md)** - Performance and rendering fixes
-- **[MICRO_SIZING_FINAL.md](MICRO_SIZING_FINAL.md)** - Size optimization details
+## Notes on older graphics
 
-## 🌟 Quick Start
+The original experiments used large raster images and adjusted sizes to keep dense maps legible. These pages explain what still applies when exporting an SVG.
 
-The main constellation visualizer tool is located at:
-```
-utilities/show_all_constellations.py
-```
-
-### **Basic Usage**
-```bash
-# Full sky view
-python utilities/show_all_constellations.py
-
-# Individual constellation (e.g., Orion)
-python utilities/show_all_constellations.py Ori
-
-# List all available constellations
-python utilities/show_all_constellations.py --all
-```
-
-### **Key Features**
-- ✅ **Vector SVG output** with infinite zoom capability
-- ✅ **Interactive browser viewing** on macOS
-- ✅ **Native iOS support** via Pythonista
-- ✅ **Proper astronomical orientation** (fixed coordinate system)
-- ✅ **Color-coded deep sky objects** by type
-- ✅ **Professional presentation** quality
-
-## 🗂️ Related Files
-
-### **Source Code**
-- `utilities/show_all_constellations.py` - Main SVG visualizer
-- `utilities/show_all.py` - Legacy matplotlib version
-- `utilities/constellation_visualizer.py` - Core functions
-
-### **Output Directory**
-- `images/` - SVG files are saved here
-  - `celestial_grid.svg` - Full sky constellation map
-  - `constellation_*.svg` - Individual constellation views
-
-### **Data Sources**
-- `catalogs/constellations.json` - Star positions and patterns
-- `catalogs/objects.json` - Deep sky objects
-- `catalogs/nebula-paths.json` - Nebula boundaries
-- `catalogs/simbad-objects.json` - Object boundary data
-
-## 🎯 Platform Support
-
-| Platform | Viewing Method | Features |
-|----------|----------------|----------|
-| **macOS** | Auto-browser launch | Mouse zoom/pan, zoom buttons |
-| **iOS** | Pythonista WebView | Touch zoom/pan, full-screen |
-| **Windows** | Browser (manual) | Mouse controls |
-| **Linux** | Browser (auto/manual) | Mouse controls |
-
-## 📊 Available Data
-
-- **88 constellations** with traditional star patterns
-- **695 constellation stars** with accurate magnitudes  
-- **374 deep sky objects** (galaxies, nebulae, clusters)
-- **37 named bright stars** (Betelgeuse, Rigel, Vega, etc.)
-- **291 object boundaries** with precise shapes
-- **124 nebula regions** with coordinate paths
-
-## 🔄 Recent Major Updates
-
-### **v2.0 - Vector SVG Edition**
-- Fixed coordinate mirroring for proper astronomical orientation
-- Added macOS browser support with interactive controls
-- Organized SVG output into `images/` directory
-- Enhanced cross-platform compatibility
-- Improved documentation and user guides
-
-### **Performance & Quality**
-- Faster SVG generation (2-3x speed improvement)
-- Reduced file sizes while maintaining quality
-- Better error handling and user feedback
-- Professional-grade vector output
-
-## 🆘 Support
-
-For issues or questions:
-1. Check the [troubleshooting section](CONSTELLATION_VISUALIZER_GUIDE.md#-troubleshooting) in the main guide
-2. Review the technical documentation in this directory
-3. Verify all required catalog files are present in `catalogs/`
+- [Image resolution and zoom](ULTRA_HIGH_DPI_SUMMARY.md)
+- [Star sizes and dense fields](MICRO_SIZING_FINAL.md)
+- [Lines, ellipses and nebula outlines](ULTRA_THIN_FIXES.md)
+- [Labels and framing](VISUALIZATION_IMPROVEMENTS.md)
 
 ---
 
-*This documentation is actively maintained and reflects the current state of the constellation visualization tools.* 
+[Documentation](../README.md) · [Quick start](../user-guides/QUICK_START.md) · [Original archive entry](https://github.com/popoloni/astropy/blob/15e7fe2d21896a1e5d332936d7b92191c4af769a/documentation/visualization/README.md)

@@ -1,221 +1,55 @@
-# AstroPy Quick Start Guide
+# Plan your first night
 
-Get up and running with AstroPy Observation Planner in minutes!
+On iPhone or iPad, follow the [mobile setup guide](../../mobile_app/README.md) and open the [illustrated app manual](../guide/AstroScope_Guide.pdf). The steps below are for a desktop computer with a copy of the full repository.
 
-## 🚀 Installation & Setup
+## Get a text report
 
-### 1. Basic Setup
-```bash
-# Clone or download the project
-# Ensure you have Python 3.7+ with matplotlib, astropy, and pytz
+Open a terminal in the folder containing `config.json`. Use Python 3.10 or later. If your system supplies time-zone data, you can get a report without installing anything.
 
-# Basic usage
-python3 astronightplanner.py --report-only
+```sh
+python3 astromultinightplanner.py --report-only --location milano --scope vespera_passenger --mount altaz
 ```
 
-### 2. Configure Your Location
-Edit `config.json`:
-```json
-{
-  "locations": {
-    "my_location": {
-      "name": "My Observatory",
-      "latitude": 40.7128,
-      "longitude": -74.0060,
-      "timezone": "America/New_York",
-      "min_altitude": 15,
-      "max_altitude": 75,
-      "default": true
-    }
-  }
-}
+For a standard-library check, use `python3 -S` in place of `python3`.
+
+The report covers one dusk-to-dawn session, including projects you can continue on another night. In the early hours it can still be the previous evening’s session. To plan a particular night, add `--date YYYY-MM-DD` with the date of **local dusk**.
+
+The repository’s desktop defaults are Cavriglia and DWARF Mini in Alt/Az. The app starts at Milano with Vespera Passenger. Use the same site, telescope and mount when comparing results. To reproduce a saved balcony profile and exposure settings, copy the app’s `observatory.json` beside `config.json` after backing up any existing file. The copies are independent.
+
+## Try a known night
+
+```sh
+python3 astronightplanner.py --report-only --date 2026-12-17 --location milano --scope vespera_passenger --mount altaz --object M44
 ```
 
-## 📱 Platform-Specific Quick Start
+With the supplied settings, the report shows Milano, civil dusk near 17:14 CET, dawn near 07:24 CET and M44 visible from about 21:32 to 02:42. The time after midnight is on 18 December. A measured opening or a different twilight setting can change these times.
 
-### Desktop (macOS/Linux/Windows)
-```bash
-# Text report only (fastest)
-python3 astronightplanner.py --report-only
+- Read **Visibility** for the clear intervals and **Best individual block** for a time that suits this target alone.
+- Check **Recommended exposure**, the grid and any crop or Moon warning. The estimate depends on brightness, filter, frame length and the sky during each interval.
+- Choose one **Recommended schedule**. Each strategy offers an alternative for the same night. The telescope controller handles the actual exposures.
 
-# With trajectory plots
-python3 astronightplanner.py
+## Add charts
 
-# Mosaic photography planning
-python3 astronightplanner.py --mosaic
+Create a virtual environment in the repository. On macOS or Linux, run
 
-# Use wrapper scripts for convenience
-python3 wrappers/run_report_only.py
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python astronightplanner.py --date 2026-12-17 --location milano --scope vespera_passenger --object M44
 ```
 
-### iPad (Pythonista)
-1. Copy all files to Pythonista
-2. Tap any wrapper script in `wrappers/` folder:
-   - `run_report_only.py` - Quick text report
-   - `run_with_plots.py` - Full plots
-   - `run_mosaic_plots.py` - Mosaic photography
+On Windows PowerShell, create the environment with `py -3 -m venv .venv` and use `.\.venv\Scripts\python.exe` in place of `python` for the final two commands. A desktop window requires a graphical Matplotlib backend and at least one eligible target.
 
-## 🎯 Common Tasks
+## Choose a planner
 
-### Quick Observation Report
-```bash
-# Fastest way to see tonight's targets
-python3 astronightplanner.py --report-only
-```
+| Your question | Command or guide |
+| --- | --- |
+| What can I finish in a single session? | `python astronightplanner.py --report-only` |
+| Which projects can I start or continue? | `python astromultinightplanner.py --report-only` |
+| Can I photograph nearby objects together? | [Mosaics and panel counts](MOSAIC_FEATURES_SUMMARY.md) |
+| Which weeks deserve a closer look? | [Seasonal planning](trajectory_analysis_quick_reference.md) |
+| Why is a target missing? | [Filters and visibility](../ADVANCED_FILTERING_GUIDE.md) |
+| How do I read the graphs? | [Night charts](../../plots/README.md) |
 
-### Visual Planning with Plots
-```bash
-# Complete trajectory plots
-python3 astronightplanner.py
-
-# Clean 4-quarter plots (less cluttered)
-python3 astronightplanner.py --quarters
-```
-
-### Mosaic Astrophotography
-```bash
-# Find objects that can be photographed together
-python3 astronightplanner.py --mosaic --report-only
-
-# Create specialized mosaic plots
-python3 astronightplanner.py --mosaic
-```
-
-### Different Scheduling Strategies
-```bash
-# Maximum number of objects (visual observing)
-python3 astronightplanner.py --schedule max_objects --report-only
-
-# Best imaging conditions
-python3 astronightplanner.py --schedule optimal_snr --report-only
-
-# Longest observation windows
-python3 astronightplanner.py --schedule longest_duration --report-only
-
-# Mosaic group prioritization
-python3 astronightplanner.py --schedule mosaic_groups --report-only
-```
-
-## 🔧 Essential Configuration
-
-### Telescope Setup (for astrophotography)
-```json
-{
-  "imaging": {
-    "scope": {
-      "name": "Your Telescope",
-      "fov_width": 2.4,
-      "fov_height": 1.8,
-      "mosaic_fov_width": 4.7,
-      "mosaic_fov_height": 3.5
-    }
-  }
-}
-```
-
-### Location Settings
-```json
-{
-  "locations": {
-    "your_site": {
-      "latitude": 40.7128,    // Your latitude
-      "longitude": -74.0060,  // Your longitude  
-      "timezone": "America/New_York",  // IANA timezone
-      "min_altitude": 15,     // Minimum object altitude
-      "max_altitude": 75,     // Maximum altitude (avoid zenith)
-      "bortle_index": 6       // Light pollution level (1-9)
-    }
-  }
-}
-```
-
-## 📊 Understanding the Output
-
-### Text Report Sections
-1. **Configuration** - Your location and settings
-2. **Observation Schedule** - Tonight's recommended targets
-3. **Visibility Summary** - All visible objects with timing
-4. **Moon Information** - Phase, rise/set times, interference
-5. **Mosaic Groups** - Objects that can be photographed together (if using --mosaic)
-
-### Plot Types
-- **Trajectory Plot** - Object paths across the sky
-- **Visibility Chart** - Timeline showing when objects are observable
-- **Mosaic Plots** - Specialized charts for multi-target photography
-
-### Visual Cues
-- **🟡 Yellow labels** - Objects scheduled for tonight
-- **⚪ White labels** - Visible but not scheduled
-- **Red hatching** - Scheduled observation periods
-- **Gold segments** - Moon interference periods
-
-## 🎮 Wrapper Scripts (Convenience)
-
-Instead of remembering command-line options, use these:
-
-### Text Reports
-- `run_report_only.py` - Quick text report
-- `run_quarters_report.py` - 4-quarter analysis (text only)
-- `tests/integration/run_test_simulation.py` - Test with simulated nighttime
-
-### With Plots
-- `run_with_plots.py` - Complete plots
-- `run_quarters.py` - 4-quarter plots (cleaner)
-- `run_mosaic_plots.py` - Mosaic photography plots
-
-### Specific Strategies
-- `run_max_objects.py` - Maximum targets
-- `run_optimal_snr.py` - Best imaging conditions
-- `run_longest_duration.py` - Longest observation windows
-
-## 🆘 Quick Troubleshooting
-
-### Common Issues
-- **No objects found**: Check your location coordinates and altitude limits
-- **Empty schedule**: Your visibility constraints might be too restrictive
-- **Plot errors**: Ensure matplotlib is installed
-- **Config errors**: Validate your JSON syntax
-
-### Quick Fixes
-```bash
-# Test with relaxed constraints
-python3 astronightplanner.py --report-only  # Uses default settings
-
-# Check your configuration
-python3 -c "import json; print(json.load(open('config.json')))"
-
-# Simulate nighttime during day
-python3 astronightplanner.py --simulate-time "22:00" --report-only
-```
-
-## 📚 Next Steps
-
-Once you're comfortable with the basics:
-
-1. **Read the full documentation**: [docs/README.md](README.md)
-2. **Explore mosaic features**: [user-guides/MOSAIC_FEATURES_SUMMARY.md](user-guides/MOSAIC_FEATURES_SUMMARY.md)
-3. **iPad setup**: [user-guides/README_PYTHONISTA.md](user-guides/README_PYTHONISTA.md)
-4. **Advanced configuration**: [Main README](../README.md)
-
-## 🎯 Most Common Workflows
-
-### New User Workflow
-1. Configure location in `config.json`
-2. Run `python3 astronightplanner.py --report-only`
-3. Review the observation schedule
-4. Try `python3 astronightplanner.py` for plots
-
-### Astrophotographer Workflow
-1. Run `python3 astronightplanner.py --mosaic --report-only`
-2. Check mosaic groups for multi-target sessions
-3. Use `python3 astronightplanner.py --schedule optimal_snr` for best conditions
-4. Generate plots with `python3 astronightplanner.py --mosaic`
-
-### Visual Observer Workflow
-1. Run `python3 astronightplanner.py --schedule max_objects --report-only`
-2. Use `python3 astronightplanner.py --quarters` for clean trajectory plots
-3. Focus on the visibility chart for timing
-
----
-
-*This quick start guide covers the essentials. For comprehensive documentation, see [docs/README.md](README.md).* 
+Use `--help` with any planner to list its options. For mount limits and camera fields, see [instruments](../INSTRUMENTS.md).

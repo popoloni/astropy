@@ -1,42 +1,43 @@
-# Legacy Scripts
+# Replace an old command
 
-This folder contains scripts that are no longer actively used in the main astropy system but are preserved for reference and compatibility.
+If a bookmark or older guide sends you to [the archive](../../legacy/README.md), use a current command below. Run these from the project root, alongside `config.json`. Follow the [desktop quick start](../user-guides/QUICK_START.md) for chart dependencies. On iPhone or iPad, use the [app launcher](../../mobile_app/README.md).
 
-## Contents
+## Night and season reports
 
-### `astropy_legacy.py`
-- **Purpose**: The original astronightplanner.py file before the mosaic integration
-- **Status**: Superseded by the main astronightplanner.py with integrated mosaic functionality
-- **Use case**: Reference implementation for comparison and rollback if needed
+Use the local evening date, including for a session that ends after midnight. The first command checks what can be finished in one night. The second includes projects you can continue later. The third compares weeks within December.
 
-### `plot_mosaic_trajectories.py`
-- **Purpose**: Original standalone mosaic trajectory plotting script
-- **Status**: Functionality integrated into main astronightplanner.py
-- **Use case**: Reference for the original mosaic-only approach
-
-### `tests/legacy/test_mosaic_integration.py`
-- **Purpose**: Early integration test script
-- **Status**: Moved to tests/legacy/ directory
-- **Use case**: Historical reference for integration testing approach
-
-## Migration Notes
-
-All functionality from these legacy scripts has been integrated into the main `astronightplanner.py` system:
-
-- **Mosaic analysis**: Now available via `--mosaic`, `--mosaic-only`, and `--schedule mosaic_groups`
-- **Trajectory plotting**: Integrated with enhanced mosaic-specific plots
-- **Testing**: Comprehensive test suite available in `utilities/`
-
-## Usage (if needed)
-
-These scripts can still be run if needed for comparison or debugging:
-
-```bash
-# Run legacy astropy (from legacy/ directory)
-python3 astropy_legacy.py --report-only
-
-# Run original mosaic plotting (from legacy/ directory)
-python3 plot_mosaic_trajectories.py
+```sh
+python3 astronightplanner.py --report-only --location milano --scope vespera_passenger --date 2026-12-17
+python3 astromultinightplanner.py --report-only --location milano --scope vespera_passenger --date 2026-12-17
+python3 astroseasonplanner.py --month 12 --no-plots
 ```
 
-**Note**: Legacy scripts may have different dependencies or configurations than the current system. 
+## Mosaic trajectories
+
+To replace `plot_mosaic_trajectories.py`, use the current planner's mosaic options. This example allows partial integrations and selects groups alone. The DWARF Mini requires EQ for mosaic mode.
+
+```sh
+python3 astromultinightplanner.py --location milano --scope dwarf_mini --mount eq --mosaic-only --schedule mosaic_groups --date 2026-12-17
+```
+
+To list each group’s members, angular separations and shared visibility intervals in text, run
+
+```sh
+python3 utilities/analyze_mosaic_groups.py --location milano --scope dwarf_mini --mount eq --date 2026-12-17
+```
+
+If no chart opens, check the text report for eligible groups. Omit `--mosaic-only` to include single targets. See [panel counts and groups](../user-guides/MOSAIC_FEATURES_SUMMARY.md) and [planner shortcuts](../../wrappers/README.md).
+
+## Constellation charts
+
+The first command opens Orion in Matplotlib. The second lists available constellation IDs. The last saves an SVG file without opening a browser.
+
+```sh
+python3 utilities/constellation_visualizer.py Ori
+python3 utilities/show_all_constellations.py --all
+python3 utilities/show_all_constellations.py Ori --no-live --output images/orion.svg
+```
+
+## Errors from older copies
+
+A missing `imaging` key, an import error for `pytz` from the planner or an error mentioning `ZoneInfo.localize` can indicate a historical launcher. Check the script path first. Keep a backup of your saved files and follow the [upgrade instructions](../../mobile_app/README.md) before moving them to a new copy.

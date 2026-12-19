@@ -1,119 +1,38 @@
-# AstroScope Plotting Module
+# Read the night charts
 
-This module provides a comprehensive set of plotting utilities for the AstroScope application. It is designed to handle both desktop and mobile platforms while maintaining consistent output quality and performance.
+## On iPhone or iPad
 
-## Night charts
+Open **Charts**. Tap a track or use the picker to select an object. Choose **Both** to compare the two views.
 
-Run a desktop planner from the project directory with Matplotlib installed. For example, to see the repeated local hour when European summer time ends, run
+- **Altitude / time** shows when to start and stop. A single target's bright segments clear the opening. The dotted lines trace its upper and lower limits. Long dashes show the Moon. Check the strip at the base for predicted interference.
+- **Sky paths** shows where to look. Follow the track from its entry dot across the opening. Azimuth runs clockwise from true north and altitude measures height above the horizon.
+- Choose **Mosaic groups** to compare shared fields or **Mosaic grid** to see a card for each group. Tap **Group details** for [panel counts and timing](../documentation/user-guides/MOSAIC_FEATURES_SUMMARY.md).
+
+See the [app manual](../documentation/guide/AstroScope_Guide.pdf) for screenshots.
+
+## On a computer
+
+After [desktop setup](../documentation/user-guides/QUICK_START.md), run this command from the project root to see a night with a repeated local hour.
 
 ```sh
-python3 astromultinightplanner.py --date 2026-10-24 --location cavriglia --scope dwarf_mini --mount eq --schedule best_imaging_window --mosaic --quarters
+python3 astromultinightplanner.py --date 2026-10-24 --location cavriglia --scope dwarf_mini --mount eq --schedule best_imaging_window --quarters
 ```
 
-The chart opens with the scheduled targets in time order. **Next** and **Previous** step through eight targets at a time. Remaining choices follow in descending imaging score. Use **--mosaic-only** to restrict the plot to groups, or omit **--quarters** for a single sky panel.
+One figure shows up to eight targets. **Next** and **Previous** appear when there are more. Scheduled targets come first in booking order, followed by the other candidates ranked by imaging score. Match each target’s label colour to its curves.
 
-- The left charts show true azimuth clockwise from north and altitude in degrees. Teal shows the opening before adding clearance or checking the sensor. Dark cutouts are exclusions. A colored outline shows the projected native field or panel envelope at one representative clear position per panel.
-- The right chart shows altitude by local hour over the entire night. Bright portions of both charts follow the planner's full-field windows. The faint lines show where the same targets travel outside those windows. The dashed line traces the Moon.
-- The lower chart shows all clear intervals for each listed target, solid scheduled exposures and a gold line for Moon interference. Bars use the actual planner intervals. The curves sample the sky every three minutes and at interval endpoints.
-- The horizontal time scale measures elapsed time. Local clock labels skip the missing spring hour and distinguish the repeated autumn hour by time zone. The four sky panels span equal elapsed durations.
+| Panel | How to read it |
+| --- | --- |
+| Sky at left | True azimuth increases clockwise from north. The vertical scale gives altitude. Teal shows the opening before clearance, with dark cutouts for obstructions. A coloured outline illustrates the camera field or planned grid at a representative clear time. |
+| Altitude at upper right | Follow the target’s height through the night. Bright segments satisfy the full-field visibility checks. Faint portions show the rest of the track. The dashed curve follows the Moon. |
+| Schedule at bottom | Faint bars show all clear intervals, solid bars mark booked exposures and gold lines mark Moon proximity. A gap between clear intervals can prevent a single uninterrupted exposure. |
 
-The command uses the selected setup from `observatory.json`. The console's **--report-only** option skips all Matplotlib imports. The mobile app uses its own chart renderer.
+The curves sample every three minutes and include visibility boundaries. For exact start and end times use the text report. The two time axes measure elapsed hours and label them in local time. At the autumn clock change, look for two 02 labels with different zone abbreviations. In spring, the missing hour is skipped.
 
-## Directory Structure
+### Change the desktop view
 
-```
-plots/
-├── __init__.py
-├── night.py             # Night planner desktop dashboard
-├── base.py              # Base plotting utilities and common functions
-├── trajectory/          # Trajectory plotting functions
-├── visibility/          # Visibility chart functions
-├── mosaic/             # Mosaic plotting functions
-├── weekly/             # Weekly analysis plotting functions
-└── utils/              # Utility functions and verification tools
-```
+- Omit `--quarters` to see a single sky panel. Quarter panels split **one night** into four equal elapsed durations.
+- Add `--mosaic-only` for groups or `--object M44` for a single target. A `(crop)` label means the plan uses one native field covering only part of the target.
+- Use `--schedule max_objects` to display a different booking strategy. The text report lists the alternatives.
+- Add `--report-only` for a terminal session without a graphical backend. A chart also needs at least one eligible target. When no figure opens, read the report for time-limited objects and check the [filters](../documentation/ADVANCED_FILTERING_GUIDE.md).
 
-## Features
-
-- Common plotting utilities and configurations
-- Platform-specific adaptations (desktop/mobile)
-- Automated plot verification system
-- Consistent styling and formatting
-- Performance optimization for mobile devices
-
-## Usage
-
-### Basic Plot Setup
-
-```python
-from plots.base import setup_plot, PlotConfig
-
-# Create a plot with default settings
-fig, ax = setup_plot()
-
-# Or with custom configuration
-config = PlotConfig(
-    figure_size=(12, 8),
-    dpi=150,
-    font_size=14,
-    style='seaborn'
-)
-fig, ax = setup_plot(config)
-```
-
-### Alt-Az Plot Setup
-
-```python
-from plots.base import setup_altaz_plot
-
-# Create an Alt-Az plot with proper axis labels and grid
-fig, ax = setup_altaz_plot()
-```
-
-### Plot Verification
-
-```python
-from plots.utils.verification import PlotVerifier
-
-# Initialize verifier
-verifier = PlotVerifier()
-
-# Verify a plot function
-result = verifier.verify_plot(my_plot_function)
-
-# Verify plot metadata
-metadata = {
-    'title': 'My Plot',
-    'data_points': 100
-}
-result = verifier.verify_metadata(my_plot_function, metadata)
-```
-
-## Testing
-
-Run the test suite with:
-
-```bash
-pytest tests/
-```
-
-For coverage report:
-
-```bash
-pytest --cov=plots tests/
-```
-
-## Contributing
-
-1. Follow the established directory structure
-2. Add appropriate tests for new functionality
-3. Update documentation as needed
-4. Ensure mobile compatibility
-5. Run the test suite before submitting changes
-
-## Notes
-
-- Each plot type has its own module for better organization
-- Mobile adaptations are implemented alongside desktop functions
-- The verification system ensures consistency across platforms
-- Performance is optimized for both desktop and mobile use 
+For the weekly comparison figure see [seasonal planning](../documentation/user-guides/trajectory_analysis_quick_reference.md).

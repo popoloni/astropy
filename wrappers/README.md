@@ -1,143 +1,56 @@
-# Astropy Wrapper Scripts
+# Planner shortcuts
 
-This directory contains convenient wrapper scripts for running specific astropy functionalities, optimized for both standard Python environments and iOS Pythonista.
+Each script starts a planner with common options already selected. Use the full repository and run the commands below from the folder containing `config.json`. For the interactive iPhone or iPad app, see [mobile setup](../mobile_app/README.md).
 
-## 📱 Pythonista Compatibility
+## Start with a report
 
-All wrapper scripts are designed to work seamlessly in iOS Pythonista without subprocess dependencies. They use direct function calls and argument manipulation to provide the same functionality as command-line usage.
-
-## 🎯 Available Wrappers
-
-### Scheduling Strategy Wrappers
-
-#### `run_longest_duration.py`
-- **Purpose**: Prioritizes objects with longest visibility windows
-- **Best for**: Deep sky imaging and extended exposures
-- **Usage**: Perfect for nights when you want to focus on fewer objects with maximum exposure time
-
-#### `run_max_objects.py`
-- **Purpose**: Maximizes the number of observable objects
-- **Best for**: Survey nights and star hopping sessions
-- **Usage**: Ideal for exploring many different targets in one night
-
-#### `run_optimal_snr.py`
-- **Purpose**: Optimizes for best imaging conditions and signal-to-noise ratio
-- **Best for**: High-quality astrophotography
-- **Usage**: Use when you want the best possible image quality
-
-### Mosaic-Specific Wrappers
-
-#### `run_mosaic_analysis.py` ⭐
-- **Purpose**: Comprehensive mosaic analysis and planning tool
-- **Features**:
-  - Detailed mosaic group identification
-  - Trajectory plotting for all groups
-  - Mosaic-optimized scheduling
-  - Complete planning report
-- **Usage**: **This replaces the old `plot_mosaic_trajectories.py` functionality**
-- **Best for**: Advanced mosaic planning and optimization
-
-### General Purpose Wrappers
-
-#### `run_report_only.py`
-- **Purpose**: Generates observation reports without plots
-- **Best for**: Quick planning and text-based analysis
-- **Usage**: Fast report generation for planning purposes
-
-#### `run_with_plots.py`
-- **Purpose**: Generates full reports with trajectory plots
-- **Best for**: Complete visual analysis
-- **Usage**: When you want both reports and visual plots
-
-#### `run_quarters.py`
-- **Purpose**: Generates quarterly trajectory plots
-- **Best for**: Long-term planning and seasonal analysis
-- **Usage**: Planning across multiple months
-
-#### `run_quarters_report.py`
-- **Purpose**: Quarterly analysis with reports
-- **Best for**: Seasonal planning with detailed text analysis
-- **Usage**: Comprehensive quarterly planning
-
-#### `run_test_simulation.py`
-- **Purpose**: Runs time simulation testing
-- **Best for**: Testing different dates and scenarios
-- **Usage**: Development and testing purposes
-
-## 🚀 Usage Examples
-
-### Standard Python Environment:
-```bash
-# 🆕 NEW: Dedicated mosaic multi-night planner (moved to root)
-python3 astromultinightplanner.py
-
-# Standard mosaic analysis (shows individuals + groups)
-python3 astronightplanner.py --mosaic
-
-# Clean mosaic analysis (groups only, no individual duplicates)
-python3 astronightplanner.py --mosaic --no-duplicates
-
-# Longest duration strategy
-python3 wrappers/run_longest_duration.py
-
-# Maximum objects strategy
-python3 wrappers/run_max_objects.py
+```sh
+python3 wrappers/run_report_only.py --date 2026-12-17 --location milano --scope vespera_passenger --mount altaz --object M44
 ```
 
-### iOS Pythonista:
+Check the evening, site and telescope at the top. With the supplied settings the window runs from **17:14 CET** to **07:24 CET** the next morning. Omit `--date` to use the current or next night. Without a site and scope the repository defaults to Cavriglia and DWARF Mini in Alt/Az. To match the app, pass your choices explicitly and use the same `observatory.json`.
+
+## Choose a shortcut
+
+The first nine scripts accept the [night planner options](../documentation/user-guides/QUICK_START.md). Add `--help` to list them or `--report-only` to skip charts. For charts, follow [desktop setup](../README.md#start-on-a-computer).
+
+| File | What it does |
+| --- | --- |
+| [run_report_only.py](run_report_only.py) | Print the single-night report. |
+| [run_with_plots.py](run_with_plots.py) | Add charts for the night. |
+| [run_quarters.py](run_quarters.py) | Split the sky chart into four consecutive parts of the same night. |
+| [run_quarters_report.py](run_quarters_report.py) | Print the same text as `run_report_only.py`. The quarters option affects charts only. |
+| [run_longest_duration.py](run_longest_duration.py) | Chart the schedule that favours long visibility windows. |
+| [run_max_objects.py](run_max_objects.py) | Chart the schedule that favours early finishes to fit more targets. |
+| [run_optimal_snr.py](run_optimal_snr.py) | Chart the schedule that favours signal accumulation. |
+| [run_mosaic_analysis.py](run_mosaic_analysis.py) | Include groups and prioritise them in the single-night schedule. |
+| [run_mosaic_plots.py](run_mosaic_plots.py) | Include partial integrations and eligible groups for this evening. Hide duplicate group members by default. |
+| [run_telescope_analysis.py](run_telescope_analysis.py) | Look up instrument data or estimate performance for a target type. |
+
+The report compares multiple scheduling strategies. Choose **one** schedule for your session. For mosaics on the DWARF Mini, select **EQ**. Add `--mosaic-only` for groups alone or `--show-members` to keep individual members in the multi-night list.
+
+```sh
+python3 wrappers/run_mosaic_plots.py --location milano --scope dwarf_mini --mount eq --quarters
+```
+
+In Pythonista, open a shortcut in the full project and tap Run for its defaults. In a script saved next to `config.json`, you can pass options directly.
+
 ```python
-# Option 1: Direct execution
-exec(open('wrappers/run_mosaic_analysis.py').read())
+from wrappers import run_report_only
 
-# Option 2: Import and run
-import sys
-sys.path.insert(0, 'wrappers')
-import run_mosaic_analysis
-run_mosaic_analysis.main()
-
-# Option 3: Load and execute
-with open('wrappers/run_longest_duration.py') as f:
-    exec(f.read())
+plan = run_report_only.main(["--location", "milano", "--scope", "vespera_passenger"])
 ```
 
-## 🔄 Migration from Legacy Scripts
+## Check a telescope
 
-### `run_mosaic_plots.py` → `astromultinightplanner.py` 🆕
-The `run_mosaic_plots.py` wrapper has been **migrated to the root directory** as `astromultinightplanner.py`:
-- ✅ **New location**: Root directory (no longer in wrappers/)
-- ✅ **Enhanced functionality**: Dedicated mosaic multi-night planner
-- ✅ **Simplified execution**: `python astromultinightplanner.py` or `./astromultinightplanner.py`
-- ✅ **Multi-night mode**: Automatically enabled for comprehensive analysis
-- ✅ **Same great features**: Mosaic plotting, group analysis, and reporting
+Use `list` for IDs and supported mounts. The `analyze` and `exposure` commands accept `--mount`. Session duration is in minutes, Moon illumination is a fraction from 0 to 1, target size is in arcminutes and seeing is in arcseconds.
 
-### `plot_mosaic_trajectories.py` → `run_mosaic_analysis.py`
-The old standalone `plot_mosaic_trajectories.py` script has been replaced by `run_mosaic_analysis.py`, which provides:
-- ✅ Same mosaic analysis functionality
-- ✅ Enhanced integration with scheduling
-- ✅ Better plotting capabilities
-- ✅ Pythonista compatibility
-- ✅ More comprehensive reporting
+```sh
+python3 wrappers/run_telescope_analysis.py list
+python3 wrappers/run_telescope_analysis.py analyze dwarf_mini --mount eq
+python3 wrappers/run_telescope_analysis.py exposure dwarf_mini emission_nebula --mount eq --duration 90 --moon 0.3
+python3 wrappers/run_telescope_analysis.py quality vespera_passenger galaxy --size 30 --seeing 2
+python3 wrappers/run_telescope_analysis.py compare galaxy --magnitude 9 --size 30
+```
 
-### Scheduling Arguments Updated
-All strategy names now use full descriptive names:
-- ❌ `--schedule longest` 
-- ✅ `--schedule longest_duration`
-
-## 🛠️ Technical Details
-
-All wrappers:
-- Import astropy dynamically to avoid path issues
-- Manipulate `sys.argv` to simulate command-line arguments
-- Restore original arguments after execution
-- Include proper error handling and user feedback
-- Work identically on desktop and iOS platforms
-
-## 📚 Integration with Main System
-
-These wrappers complement the main astronightplanner system by providing:
-- **Focused interfaces** for specific use cases
-- **Simplified access** to complex functionality
-- **Pythonista compatibility** without code changes
-- **Consistent user experience** across platforms
-
-For comprehensive functionality, use the main `astronightplanner.py` script directly or the wrapper scripts in the root directory (`run_tests.py`, `run_demo.py`). 
+These estimates help compare equipment. For an observing date, filter, measured opening, local sky brightness, changing Moon and remaining exposure, use the [night planner](../documentation/SESSION_PLANNING_GUIDE.md). To write a copy of the instrument database, run `python3 wrappers/run_telescope_analysis.py export --filename my_scopes.json`. Choose a fresh filename because export replaces an existing file.

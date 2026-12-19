@@ -5,7 +5,7 @@ A single geographic location can have several usable sky openings. A lens 5 cm t
 ## First evening checklist
 
 1. Mark the tripod feet and leg extensions. Record the lens height and any wedge angle. Check that the telescope has room to slew and track. The optical model does not check mechanical clearance.
-2. In **Setup**, select the observing site, telescope and mount. Check the [imaging field](INSTRUMENTS.md) and the date. Vespera Passengers Alt/Az, DWARF mini Alt/Az and DWARF mini EQ each store a separate opening at each site.
+2. In **Setup**, select the observing site, telescope and mount. Check the [imaging field](INSTRUMENTS.md) and the date. Vespera Passenger Alt/Az, DWARF mini Alt/Az and DWARF mini EQ each store a separate opening at each site.
 3. Go to **Balcony → Opening**. Choose one method from the table below. Until a profile is saved, the starting angles come from the site's configuration. They are estimates.
 4. Draw obstructions such as a post or drainpipe. Check camera rotation and add an inward buffer. Tap **Apply & replan**. A draft affects the preview only.
 5. In **Sky**, inspect the telescope outline at several times near the proposed start and end. In **Charts**, compare **Altitude / time** with **Sky paths**. In **Targets**, compare longest continuous blocks. Check **Plan** for scheduled integrations.
@@ -121,4 +121,4 @@ print(opening.classify(48, 350))       # State and reason
 
 The position arguments to `classify`, `angle` and `corners` are **altitude first**, then azimuth. `classify` and `corners` accept an optional `fov=(width, height)` in degrees. Use `classify` when testing a mosaic, because the four nominal corners alone omit the rotating sweep and any obstruction enclosed by the field. `opening.profile` contains the validated data for storage.
 
-Run `python3 -S -m unittest tests.test_balcony` from the project root to exercise the geometry and timing tests with installed packages disabled.
+Run `python3 -S -m unittest tests.test_balcony` from the full desktop checkout to exercise the geometry and timing tests with installed packages disabled.

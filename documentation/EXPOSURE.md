@@ -1,4 +1,4 @@
-# Exposure time in AstroScope 1.3
+# Estimate exposure time in AstroScope
 
 ## First run
 
@@ -51,4 +51,4 @@ The [DWARF mini manual, sections 3.7.1–3.7.3](https://help.dwarflab.com/docs/D
 
 ## Independent checks
 
-The desktop check compares the unrounded inverse and first sufficient whole-frame count against [Astropy signal_to_noise_oir_ccd](https://docs.astropy.org/en/stable/api/astropy.stats.signal_to_noise_oir_ccd.html). A separate spectral-density integral checks the photon zero point. The app imports neither Astropy nor NumPy. See [lunar validation](MOON_SKY.md) for the published examples and observations. These checks cover arithmetic and the stated assumptions. They cannot certify the exposure for your hardware or the detail you wish to capture.
+From a full desktop checkout with Astropy installed, run `python3 -m tests.check_exposure_reference`. The desktop check compares the unrounded inverse and first sufficient whole-frame count against [Astropy signal_to_noise_oir_ccd](https://docs.astropy.org/en/stable/api/astropy.stats.signal_to_noise_oir_ccd.html). A separate spectral-density integral checks the photon zero point. The app imports neither Astropy nor NumPy. See [lunar validation](MOON_SKY.md) for the published examples and observations. These checks cover arithmetic and the stated assumptions. They cannot certify the exposure for your hardware or the detail you wish to capture.

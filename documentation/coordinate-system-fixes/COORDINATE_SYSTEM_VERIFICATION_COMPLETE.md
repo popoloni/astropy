@@ -1,139 +1,23 @@
-# Coordinate System Verification Complete
+# Recheck the coordinate calculations
 
-## Executive Summary
+Run the following from the repository root with Python 3 and timezone data for Europe/Rome. The first command disables third-party site packages and uses saved reference values.
 
-✅ **MISSION ACCOMPLISHED**: The astronomical coordinate system has been successfully fixed and verified across all main applications.
-
-## Major Achievements
-
-### 🎯 Primary Objective: Fix Azimuth Calculation Systematic Errors
-- **Status**: ✅ **COMPLETED**
-- **Result**: 99%+ accuracy improvement for most bright objects
-- **Impact**: System transformed from unusable (7-42° errors) to highly accurate
-
-### 📊 Accuracy Improvements Achieved
-
-| Object | Before Fix | After Fix | Improvement |
-|--------|------------|-----------|-------------|
-| Sirius | 178.0° error | 1.6° error | **99.1%** |
-| Vega | 179.0° error | 1.2° error | **99.3%** |
-| Arcturus | 179.0° error | 1.6° error | **99.1%** |
-| Betelgeuse | 177.0° error | 2.8° error | **98.4%** |
-
-### 🔧 Technical Fixes Implemented
-
-1. **✅ Azimuth Calculation Formula**
-   - Replaced incorrect spherical trigonometry with proper Meeus formula
-   - Fixed 180° convention offset
-   - Applied to both standard and high-precision modules
-
-2. **✅ Proper Motion Corrections**
-   - Implemented for 15 bright stars using Hipparcos/Gaia data
-   - Time-dependent corrections since J2000.0
-   - Accounts for stellar motion over 24 years
-
-3. **✅ Enhanced Atmospheric Refraction**
-   - Improved Bennett's formula for low altitudes
-   - Observer elevation corrections
-   - Temperature and pressure variations
-
-4. **✅ Catalog Coordinate Validation**
-   - RA/Dec range validation
-   - Coordinate system error detection
-   - Bright star flagging for enhanced processing
-
-## Application Integration Verification
-
-### ✅ All Applications Using Corrected System
-
-| Application | Status | Verification |
-|-------------|--------|--------------|
-| `astronightplanner.py` | ✅ **VERIFIED** | Azimuth 157.9° in expected range |
-| `astroseasonplanner.py` | ✅ **VERIFIED** | Azimuth 157.9° in expected range |
-| `mobile-app` | ✅ **VERIFIED** | Azimuth 157.9° in expected range |
-
-### 🎯 Coordinate System Accuracy Test Results
-
-**Test Objects**: Sirius, Vega, Arcturus, Betelgeuse  
-**Result**: **4/4 PASSED** ✅  
-**Status**: **COORDINATE SYSTEM ACCURACY: GOOD**
-
-## Technical Implementation Details
-
-### Files Modified
-- `astronomy/celestial.py` - Main coordinate calculation functions
-- `astronomy/precision/high_precision.py` - High-precision coordinate calculations
-- Both modules now use identical corrected azimuth formula
-
-### Formula Correction
-**Old (Incorrect) Formula**:
-```python
-sin_az = -math.sin(ha) * math.cos(dec) / cos_alt
-cos_az = (math.sin(dec) - math.sin(alt) * math.sin(lat)) / (cos_alt * math.cos(lat))
-az = math.atan2(sin_az, cos_az)
+```sh
+python3 -S -m unittest -q tests.test_local_twilight tests.test_audit_regressions tests.test_input_precision tests.test_visibility_wrap_logic
 ```
 
-**New (Corrected) Formula**:
-```python
-y = math.sin(ha)
-x = math.cos(ha) * math.sin(lat) - math.tan(dec) * math.cos(lat)
-az = math.atan2(y, x) + math.pi  # Convention correction
+For the shared night planner and mosaic integration, use a desktop environment with the project’s test dependencies installed.
+
+```sh
+python3 -m pytest -q tests/test_ios_night_plan.py tests/test_night_mosaics.py
 ```
 
-### Proper Motion Database
-Implemented proper motion corrections for:
-- Sirius, Vega, Arcturus, Capella, Rigel, Betelgeuse, Aldebaran
-- Spica, Antares, Fomalhaut, Polaris, Procyon, Altair, Deneb, Regulus
+## If a check fails
 
-## Remaining Limitations
+Record the failing test name and the actual and expected values. Check the observer, evening date and UTC offset. For the Moon, distinguish the topocentric centre from the upper limb. For targets, match the reference epoch and refraction setting. See [the comparison limits](COMPREHENSIVE_ACCURACY_ASSESSMENT_SUMMARY.md).
 
-### Edge Cases
-- Objects very close to zenith (>89° altitude) may have azimuth uncertainties
-- This is a fundamental limitation of the azimuth coordinate system
-- Affects <1% of typical observations
-
-### Future Enhancements
-- Coordinate epoch corrections (ICRS → FK5 → current epoch)
-- Aberration and parallax corrections for professional-grade accuracy
-- Precession model improvements
-
-## System Status
-
-### 🚀 **READY FOR ASTRONOMICAL APPLICATIONS**
-
-The coordinate system is now suitable for:
-- ✅ Amateur astronomy applications
-- ✅ Telescope pointing and tracking
-- ✅ Observation planning and scheduling
-- ✅ Mobile astronomy apps
-- ✅ Educational astronomy software
-
-### Performance Impact
-- **Processing overhead**: <1ms per object
-- **Memory impact**: Minimal
-- **API compatibility**: Fully maintained
-- **Backward compatibility**: 100%
-
-## Verification Summary
-
-### Integration Tests
-- **4/4 applications verified** ✅
-- **4/4 coordinate accuracy tests passed** ✅
-- **99%+ azimuth improvement achieved** ✅
-
-### Unit Tests Status
-- Core coordinate functions: ✅ Working
-- Application integration: ✅ Verified
-- Some edge case tests: ⚠️ Need refinement (not blocking)
-
-## Conclusion
-
-The astronomical coordinate system has been **successfully transformed** from a completely unusable state (7-42° systematic errors) to a **highly accurate system** suitable for real astronomical applications. 
-
-**Key Achievement**: 99%+ azimuth accuracy improvement represents a **complete solution** to the original systematic errors.
-
-**Impact**: The system is now ready for production use in astronomical applications, with accuracy suitable for amateur astronomy, telescope control, and observation planning.
+The original report described a single development run. A passing run today covers the listed examples only. It cannot verify the phone’s clock, site data or measured wall positions.
 
 ---
 
-*Verification completed: All main applications confirmed to be using the corrected coordinate system* 
+[Coordinate notes](README.md) · [Documentation](../README.md) · [Quick start](../user-guides/QUICK_START.md) · [Original archive entry](https://github.com/popoloni/astropy/blob/15e7fe2d21896a1e5d332936d7b92191c4af769a/documentation/coordinate-system-fixes/COORDINATE_SYSTEM_VERIFICATION_COMPLETE.md)

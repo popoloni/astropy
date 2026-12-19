@@ -2,6 +2,8 @@
 
 The Moon can brighten the sky even when a balcony wall hides it. Scattering takes place in the air above the site. Its effect depends on how high the Moon and the target are, how much of the Moon is lit, and how far the target is from it on the sky.
 
+In **Targets**, the amber intervals flag potential Moon interference. Open **Exposure and panels** for the estimated change in integration time. See [how to enter a moonless sky reading](EXPOSURE.md) to avoid counting the same moonlight twice.
+
 For example, consider a half-lit Moon 30° above the horizon and a target at the zenith. With the reference conditions below, the Moon adds about 99 nanoLamberts (nL). A moonless sky of 21.587 mag/arcsec² contributes about 79 nL. The combined brightness is therefore about 178 nL or 20.70 mag/arcsec². This gives **2.26 times the moonless background**. It takes approximately 2.26 times as long to reach the same signal-to-noise ratio when sky noise dominates and the target signal is unchanged. For a brighter city sky the same 99 nL makes a smaller fractional difference. Sensor noise and filters can also change the time ratio.
 
 ## Inputs and units

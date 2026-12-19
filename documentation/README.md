@@ -1,182 +1,44 @@
-# 📚 Documentation Index
+# AstroScope documentation
 
-Welcome to the comprehensive documentation for the Astronomical Observation Planning System. This index provides organized access to all documentation resources.
+**[Read the illustrated app manual](guide/AstroScope_Guide.pdf)** · [iPhone and iPad guides](mobile-app/README.md) · [Run the scripts](user-guides/QUICK_START.md)
 
-## 🚀 Quick Start
+For a first session, open **Setup**, select the observing site and instrument, then measure the clear area in **Balcony**. A target's centre can be visible while part of the frame is already behind a wall.
 
-**New to the system?** Start here:
-- **[Quick Start Guide](user-guides/QUICK_START.md)** - Get up and running in minutes
-- **[Main README](../README.md)** - Project overview and features
-- **[Configuration Guide](usage/README.md)** - Setup and configuration
+## Find a task in the manual
 
-## 📖 User Documentation
+Open the PDF's contents page or bookmarks to jump to a lesson.
 
-### User Guides
-- **[Quick Start Guide](user-guides/QUICK_START.md)** - Getting started quickly
-- **[Configuration Guide](usage/README.md)** - Detailed setup instructions
-- **[Trajectory Analysis Quick Reference](user-guides/trajectory_analysis_quick_reference.md)** - Understanding trajectory plots
-- **[Advanced Trajectory Documentation](user-guides/advanced/trajectory_analysis_documentation.md)** - Complete trajectory analysis guide
-- **[Mosaic Features Summary](user-guides/MOSAIC_FEATURES_SUMMARY.md)** - Mosaic imaging capabilities
-- **[Pythonista README](user-guides/README_PYTHONISTA.md)** - iOS/Pythonista compatibility
-- **[Wrappers Guide](user-guides/WRAPPERS_GUIDE.md)** - Using wrapper scripts
+| Pages | Task | Related guide |
+| --- | --- | --- |
+| 3–10 | Install, change setup, read local time and use night mode | [App setup](mobile-app/SETUP_GUIDE.md) |
+| 11–16 | Sort and filter targets, inspect mosaic members and open Wikipedia | [Filtering](ADVANCED_FILTERING_GUIDE.md) |
+| 17–22 | Explore the sky, fit the sensor, restore a view and play the night | [Controls](UX_IMPROVEMENTS_GUIDE.md) |
+| 23–25 | Read altitude, azimuth and mosaic charts | [Chart guide](../plots/README.md) |
+| 26–31 | Set Bortle, filter and gain and estimate exposure per panel | [Exposure](EXPOSURE.md) |
+| 32–37 | Choose a schedule, keep a log and export a report | [Session planning](SESSION_PLANNING_GUIDE.md) |
+| 38–46 | Measure the opening, exclude obstructions and save the profile | [Balcony geometry](BALCONY.md) |
+| 47–52 | Register a photo using measured directions, stars or a plate solution | [Photo calibration](PHOTO.md) |
+| 53–56 | Check edges, refine a profile and recover a failed update | [Troubleshooting](../mobile_app/README.md) |
 
-### Feature Guides
-- **[High-Precision Calculations](features/HIGH_PRECISION_CALCULATIONS.md)** - Advanced astronomical calculation system
-- **[Recent Updates](features/RECENT_UPDATES.md)** - Latest features and improvements
+For a shorter walkthrough, try [the six tabs](../mobile_app/SOLUTION_DESCRIPTION.md). To run a text report on your device, see [Pythonista and Juno](user-guides/README_PYTHONISTA.md) and [the iOS launcher choices](usage/IOS_COMPATIBILITY_FIX.md).
 
-## 🏗️ Architecture Documentation
+## Use a computer
 
-### System Design
-- **[System Overview](architecture/SYSTEM_OVERVIEW.md)** - Complete architecture documentation
-- **Module Dependencies** - Dependency graph and relationships
-- **Design Principles** - Architectural decisions and patterns
+- [Quick start](user-guides/QUICK_START.md) covers the single-night, multi-night and seasonal commands. [Seasonal planning](user-guides/trajectory_analysis_quick_reference.md) explains the weekly comparison. [Find each script](usage/REORGANIZATION_SUMMARY.md) or choose a [shortcut](../wrappers/README.md).
+- [Catalogues](user-guides/CATALOG_USER_GUIDE.md) explains the object list. [Mosaics](user-guides/MOSAIC_FEATURES_SUMMARY.md) explains grouping and framing.
+- [Desktop charts](../plots/README.md) and [constellation charts](visualization/README.md) explain the two plotting workflows. See [chart troubleshooting](usage/TRAJECTORY_IMPROVEMENTS_SUMMARY.md) for missing labels or broken paths.
+- [Project files and backups](CLEANUP_README.md) explains what to keep during an upgrade.
 
-### Technical Specifications
-- **Data Flow** - How data moves through the system
-- **Configuration Management** - Settings and configuration system
-- **Extension Points** - How to extend the system
+## Understand a prediction
 
-## ⚙️ API Documentation
+| Question | Read |
+| --- | --- |
+| Which field will my telescope cover? | [Sensors and mount limits](INSTRUMENTS.md) and [native versus mosaic fields](usage/COMMIT_MESSAGE.md) |
+| Why does a filter change the estimate? | [Gain and filter references](GAIN_FILTER_SOURCES.md) |
+| How can the Moon affect a target if the balcony hides it? | [Scattered moonlight](MOON_SKY.md) |
+| Why does one target get scheduled ahead of another? | [Scoring, strategies and integration history](IMAGING.md) |
+| Which evening should I enter after midnight? | [Twilight settings](features/CONFIGURABLE_TWILIGHT_SYSTEM.md) |
 
-### Core Modules
-- **Astronomy Module** - Core astronomical calculations
-- **Analysis Module** - Observation planning and scheduling
-- **Catalogs Module** - Object catalog management
-- **Models Module** - Data structures and enumerations
-- **Configuration Module** - Settings management
-- **Utilities Module** - Helper functions and tools
-- **Visualization Module** - Plotting and chart generation
+## Maintain the project
 
-### Function References
-- **Astronomical Calculations** - Position, visibility, and time functions
-- **Analysis Functions** - Scheduling, filtering, and selection algorithms
-- **Catalog Functions** - Data loading and object management
-- **Visualization Functions** - Plotting and chart generation
-
-## 🔧 Development Documentation
-
-### Refactoring History
-- **[Complete Refactoring Summary](development/REFACTORING_COMPLETE_SUMMARY.md)** - Comprehensive overview of all 6 phases
-- **[Documentation Reorganization](development/DOCUMENTATION_REORGANIZATION.md)** - Documentation structure evolution
-- **[Phase Reports](development/phases/)** - Detailed phase-by-phase documentation
-
-### Testing Infrastructure
-- **[Test Suite Organization](../tests/README.md)** - Comprehensive test structure documentation
-- **Integration Tests** - System-wide functionality verification
-- **Unit Tests** - Component-level testing
-- **Precision Tests** - High-precision calculation validation
-- **Legacy Tests** - Backward compatibility assurance
-
-### Phase Documentation
-- **[Phase 3 Summary](development/phases/PHASE3_SUMMARY.md)** - Models and utilities extraction
-- **[Phase 3 Fix Summary](development/phases/PHASE3_FIX_SUMMARY.md)** - Issue resolution
-- **[Phase 4 Summary](development/phases/PHASE4_SUMMARY.md)** - Analysis functions extraction
-- **[Phase 4 Completion Report](development/phases/PHASE4_COMPLETION_REPORT.md)** - Final phase 4 results
-- **[Simulation Fix Summary](development/phases/SIMULATION_FIX_SUMMARY.md)** - Time simulation fixes
-- **[Circular Import Fix Summary](development/phases/CIRCULAR_IMPORT_FIX_SUMMARY.md)** - Import issue resolution
-
-### Contributing Guides
-- **Development Setup** - How to set up development environment
-- **Code Standards** - Coding conventions and standards
-- **Testing Guidelines** - How to write and run tests
-- **Extension Guidelines** - How to add new features
-
-## 🎯 Specialized Topics
-
-### Advanced Features
-- **[High-Precision Calculations](features/HIGH_PRECISION_CALCULATIONS.md)** - VSOP87/ELP2000 implementation
-- **Mosaic Analysis** - Multi-object imaging planning
-- **Time Simulation** - Testing with simulated time
-- **Scheduling Strategies** - Optimization algorithms
-- **Moon Interference** - Moon proximity analysis
-
-### Configuration Topics
-- **Telescope Profiles** - Setting up different telescopes
-- **Location Management** - Multi-site configuration
-- **Catalog Configuration** - Custom object catalogs
-- **Visualization Settings** - Chart and plot customization
-
-## 🔍 Finding Information
-
-### By User Type
-- **🔭 Astronomers**: Start with [Quick Start](usage/QUICK_START.md), then [Usage Guides](#usage-guides)
-- **👨‍💻 Developers**: Check [Architecture](#architecture-documentation) and [API Documentation](#api-documentation)
-- **🤝 Contributors**: See [Development Documentation](#development-documentation)
-- **📊 Researchers**: Review [System Overview](architecture/SYSTEM_OVERVIEW.md) and [API Documentation](#api-documentation)
-
-### By Task
-- **Getting Started**: [Quick Start Guide](usage/QUICK_START.md)
-- **Configuration**: [Configuration Guide](usage/README.md)
-- **Understanding Architecture**: [System Overview](architecture/SYSTEM_OVERVIEW.md)
-- **Extending System**: [Development Documentation](#development-documentation)
-- **Troubleshooting**: [Recent Updates](usage/RECENT_UPDATES.md) and phase documentation
-
-### By Component
-- **Main Application**: [Main README](../README.md)
-- **Astronomy Calculations**: [API Documentation](#api-documentation)
-- **Analysis Functions**: [Refactoring Summary](development/REFACTORING_COMPLETE_SUMMARY.md)
-- **Visualization**: [Trajectory Analysis](usage/trajectory_analysis_quick_reference.md)
-
-## 📊 Documentation Statistics
-
-| Category | Documents | Status |
-|----------|-----------|--------|
-| **Usage Guides** | 6 | ✅ Complete |
-| **Feature Guides** | 3 | ✅ Complete |
-| **Architecture** | 1 | ✅ Complete |
-| **API Reference** | 7 modules | 🔄 In Progress |
-| **Development** | 7 | ✅ Complete |
-| **Phase Reports** | 6 | ✅ Complete |
-| **High-Precision** | 1 | ✅ Complete |
-| **Total** | 31+ | 🎯 Comprehensive |
-
-## 🔄 Documentation Maintenance
-
-### Recent Updates
-- **2025-06**: Test suite reorganization and comprehensive test documentation
-- **2025-06**: Documentation file organization (markdown files moved to appropriate directories)
-- **2025-06**: High-precision calculations documentation added
-- **2025-06**: Comprehensive parameter testing documentation
-- **2025-01**: Complete refactoring documentation
-- **2025-01**: Architecture documentation created
-- **2025-01**: Documentation reorganization completed
-- **2025-01**: Phase reports consolidated
-
-### Upcoming Documentation
-- [ ] Complete API reference for all modules
-- [ ] Video tutorials for complex features
-- [ ] Interactive configuration guide
-- [ ] Advanced troubleshooting guide
-
-## 🤝 Contributing to Documentation
-
-We welcome improvements to the documentation! Please:
-
-1. **Check existing docs** before creating new ones
-2. **Follow the established structure** in this index
-3. **Use clear, descriptive titles** and consistent formatting
-4. **Include examples** where appropriate
-5. **Update this index** when adding new documentation
-
-### Documentation Standards
-- Use markdown format (`.md`)
-- Include table of contents for longer documents
-- Use emoji icons for visual organization
-- Provide cross-references between related documents
-- Include code examples where helpful
-
-## 📞 Getting Help
-
-If you can't find what you're looking for:
-
-1. **Check the [Main README](../README.md)** for overview information
-2. **Search this documentation index** for relevant topics
-3. **Review the [Quick Start Guide](usage/QUICK_START.md)** for common tasks
-4. **Check [Recent Updates](usage/RECENT_UPDATES.md)** for latest changes
-5. **Create an issue** if documentation is missing or unclear
-
----
-
-**📚 Happy Reading! 🔭**
-
-*This documentation is maintained alongside the codebase to ensure accuracy and completeness.* 
+Start with the [architecture](architecture/SYSTEM_OVERVIEW.md), [test instructions](../tests/README.md) and [verification scope](TESTING_VERIFICATION_SUMMARY.md). The [manual build guide](guide/README.md) explains how to regenerate screenshots and validate the PDF. For older project names and prototypes, see [release history](CHANGELOG.md), [documentation history](DOCUMENTATION_ORGANIZATION_SUMMARY.md) and [archived scripts](../legacy/README.md).

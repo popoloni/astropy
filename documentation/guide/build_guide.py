@@ -63,7 +63,7 @@ amber='#ffbf76'
 rust='#893933'
 line='#cad8dd'
 white='#ffffff'
-c=Canvas(arg.output,pagesize=(W,H),pageCompression=1)
+c=Canvas(arg.output,pagesize=(W,H),pageCompression=1,invariant=1)
 c.setTitle('AstroScope 1.4.1    /    The balcony observing guide')
 c.setAuthor('AstroScope')
 c.setSubject('An illustrated guide to framing, calibrating and scheduling a night from a balcony')
@@ -128,7 +128,7 @@ bookmark(1,'AstroScope 1.4.1')
 box(0,0,W,H,navy)
 box(0,0,W,6,mint)
 tx(33,50,'BALCONY EDITION     /     1.4.1',10.5,'B',mint)
-tx(562,50,'17 DEC 2026',10,'B','#b5cada',right=True)
+tx(562,50,'19 DEC 2026',10,'B','#b5cada',right=True)
 box(33,72,529,.7,'#355063')
 tx(31,144,'AstroScope',48,'B',white)
 tx(34,182,'The balcony observing guide',24,'R',mint)
