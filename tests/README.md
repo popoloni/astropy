@@ -18,7 +18,7 @@ If you copied the **full source** into Pythonista or Juno, open and run [compreh
 
 ## Run the desktop tests
 
-Use a fresh Python 3.10+ environment with the Europe/Rome time zone available. Install the desktop packages in that environment only. The tests use Astropy for independent reference values and Matplotlib for charts. Node.js enables the optional offline Wikipedia checks.
+Use a fresh Python 3.10+ environment with Europe/Rome and America/New_York time zones available. Install the desktop packages in that environment only. The tests use Astropy for independent reference values and Matplotlib for charts. Node.js enables the optional offline Wikipedia checks.
 
 ```sh
 python3 -m pip install -r requirements.txt
@@ -33,6 +33,7 @@ The last lines show failures and reasons for any skipped tests. The default comm
 | --- | --- |
 | App and planner agreement across civil, nautical and astronomical twilight | `python3 -S tests/regression/test_frontend_consistency.py` |
 | Local evenings, daylight saving and app schedules | `python3 -S -m unittest tests.test_local_twilight tests.test_ios_night_plan` |
+| Locations, protected defaults, position histories, transfers, GPS and desktop selection | `python3 -S -m unittest tests.test_observatories tests.test_observatory_transport tests.test_geolocation tests.test_observatory_cli` |
 | Weekly and seasonal calculations | `python3 -S -m unittest tests.test_desktop_season` |
 | Command-line options and reporting, including unknown targets | `python3 tests/integration/test_astropy_params.py` |
 | An example session at 01:30 local time | `python3 -S tests/integration/run_test_simulation.py` |
@@ -53,7 +54,7 @@ These entry points replace the historical scenario runner. Each group includes c
 
 ## Verify the iOS build and manual
 
-The [release checks](../documentation/guide/README.md) explain how to build a temporary iOS ZIP, exercise the interface with Playwright, save screenshots and verify the guide. Follow those steps on a desktop. The browser checks complement a final test on your own device, especially for opening external links and returning to the app.
+The [release checks](../documentation/guide/README.md) explain how to build a temporary iOS ZIP, exercise the interface with Playwright, save screenshots and verify the guide. Follow those steps on a desktop. The [observatory walkthrough](browser_observatories.py) uses simulated location readings and permission failures. Check the real permission prompt, accuracy, time zone and file transfer on your device, along with opening external links and returning to the app.
 
 ## Understand the accuracy checks
 

@@ -15,7 +15,8 @@ from astronomy.precision import get_precision_mode, list_available_features, pre
 from astronomy.time_utils import as_utc
 from catalogs import get_objects_from_catalog
 from config import settings
-from config.session import DEFAULTS, SITES, SCOPES, selection
+from config.session import DEFAULTS, SCOPES, selection
+from utilities.observatory_cli import add_observatory_arguments, print_observatories
 from utilities.time_sim import get_current_datetime
 
 
@@ -509,7 +510,7 @@ def _parser():
     parser.add_argument('--precision-info', action='store_true',
                       help='Display precision capabilities and exit')
     
-    parser.add_argument('--location', choices=SITES, default=DEFAULTS['location'])
+    add_observatory_arguments(parser)
     parser.add_argument('--scope', choices=SCOPES, default=DEFAULTS['scope'])
     parser.add_argument('--mount', choices=['altaz', 'eq'], default='altaz')
     parser.add_argument('--threshold', type=float, default=DEFAULTS['threshold'],
@@ -537,6 +538,9 @@ def display_precision_info():
 def main(argv=None):
     parser = _parser()
     args = parser.parse_args(argv)
+    if args.list_observatories is not None:
+        print_observatories(args.list_observatories)
+        return
     if args.precision_info:
         display_precision_info()
         return
@@ -551,7 +555,8 @@ def main(argv=None):
             desc = f'{get_period_description(period, value)} {year}'
             print("SEASONAL ASTROPHOTOGRAPHY PLANNER")
             print(f"Analysis period: {desc} (Thursday evenings)")
-            print(f"Location: {args.location} · {settings.TIMEZONE} · {args.twilight} twilight")
+            print(f"Location: {settings.DEFAULT_LOCATION['name']} · {settings.TIMEZONE} · "
+                  f"{args.twilight} twilight")
             print(f"Instrument: {settings.SCOPE_NAME} · {args.mount} · "
                   f"{settings.SCOPE_FOV_WIDTH:g}° × {settings.SCOPE_FOV_HEIGHT:g}°")
             print(f"Precision mode: {mode.upper()}")

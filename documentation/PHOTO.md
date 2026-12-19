@@ -1,6 +1,6 @@
 # Calibrating an opening from photographs
 
-Choose the site, telescope and mount. Open **Balcony → Photo fit** and check the setup shown at the top. The saved opening applies to that combination. Keep a copy of the old profile using **Opening → Import or copy this profile** if you want to compare several alternatives.
+In **Setup**, choose the location, balcony, tripod position, telescope and mount. Tap **View updated night**. Open **Balcony → Photo fit** and check the setup shown at the top. The saved opening applies to that combination. Keep a copy of the old profile using **Opening → Import or copy this profile** if you want to compare several alternatives.
 
 ## Capture the opening
 

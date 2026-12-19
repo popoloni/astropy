@@ -6,13 +6,23 @@ Stop the running planner and keep a copy of the old folder. Extract the new proj
 
 | File in the project root | What to keep |
 | --- | --- |
-| `observatory.json` | Balcony openings, saved observing conditions, imaging settings and integration history. Copy it before using the new installation. |
+| `observatory.json` | Locations added in the app, balconies, tripod positions, openings, saved observing conditions, imaging settings and integration history. Copy it before using the new installation. |
 | `astroscope-display.json` | Optional. Copy this to restore your last setup, tab and display preferences. Leave it behind to start with the supplied app defaults. |
 | `config.json`, `scope_data.json` and files in `catalogs/` | If you edited them, transfer your own entries while retaining new fields and model corrections. Preserve the IDs used by the saved profiles. |
 
-Open **Setup**, select a familiar site, telescope and mount, then check **Balcony** and the time logged for a familiar target. Keep the backup until you have checked all the setups you use. If you have data in both installations, replacing one file with the other will discard the destination history.
+Existing 1.4.1 openings and history belong to **Main balcony → Main position**. Renaming them keeps those records. Open **Setup**, select a familiar location, balcony, position, telescope and mount, then check **Balcony** and the time logged for a familiar target. Keep the backup until you have checked all the setups you use. If you have data in both installations, replacing one file with the other will discard the destination history.
 
 For a new device, read the [iOS instructions](../mobile_app/README.md). The [iOS ZIP builder](../utilities/build_ios.py) omits both personal JSON files. It does include the sites and coordinates in your local configuration, so review them before sharing a custom build.
+
+## Transfer one location without replacing the others
+
+1. Open **Setup → Observatories**, select the location and choose **Export → Save JSON**. If downloads are blocked, use **Copy JSON** and save the complete text. The export contains precise coordinates and observing history. Keep it private.
+2. On the receiving device, open **Observatories → Import** and select the file or paste the export. Choose **Import as new**. Matching names get a number. This creates a separate copy with all its balconies, positions, openings and observing records. Camera and display preferences remain local.
+3. Choose **Use this position**. Check equipment, gain and filter in **Setup**. Tap **View updated night**, then check the opening and logbook. Keep the original until the copy is verified.
+
+**Duplicate** is useful when trying a new arrangement. It copies openings and imaging settings but leaves previous openings, edge checks and log entries with the original. For a backup, use **Export**.
+
+Before confirming **Delete**, check the selected name and export the location. Removing a balcony removes all its positions and their records. Removing a location removes all its balconies. The app protects Milano, Lozio, Cavriglia and configured defaults against deletion. It also keeps at least one balcony per location and one position per balcony.
 
 ## Clear generated files on a computer
 

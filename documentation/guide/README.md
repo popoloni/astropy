@@ -2,7 +2,34 @@
 
 **[Open the illustrated manual (PDF)](AstroScope_Guide.pdf)** · [Look up a task by page](../README.md) · [Install the app](../../mobile_app/README.md)
 
-The 56-page manual covers AstroScope 1.4.1. Use the contents on page 2 or the bookmarks to reach any of the 53 illustrated lessons. The iOS package includes the PDF in `documentation/guide` when it is present at build time.
+The 62-page manual covers AstroScope 1.4.2. Use the contents on page 2 or the bookmarks to reach all 59 illustrated lessons. The iOS release includes the PDF in `documentation/guide`.
+
+## Add a location, balcony or tripod position
+
+Open **Setup → Observatories**. Use **Add** in the section that matches what changed. For example, a west-facing balcony at your existing address can share the time zone and sky brightness of your east-facing balcony.
+
+| What changed | What to do | PDF page |
+| --- | --- | --- |
+| New observing address | Choose **Add** under **Location**. Tap **Use current location** on site, or enter latitude, longitude and elevation by hand. Review the suggested time zone, set Bortle and save. | 56–57 |
+| Another side of the building | Select your location. Add and name a balcony, such as **West balcony**. | 58 |
+| A second tripod mark | Select that balcony. Add a position, such as **Window side**. Choose **Use this position**. | 58–59 |
+| A different telescope or mount | Choose the instrument and mount in **Setup**. Tap **View updated night**. Check **Balcony → Opening** and use **Apply & replan** after measuring. | 38–46, 59 |
+| Transferring one location | Select **Export**. On the other device choose **Import**, then **Import as new**. Keep the file private because it contains coordinates and logbook data. | 60 |
+| Testing a different arrangement | **Duplicate** copies openings and settings while leaving observations with the original. Back up the location before deleting any part of it. | 61 |
+
+**Milano, Lozio and Cavriglia are protected against deletion**, even if renamed. A location must also keep at least one balcony and a balcony must keep at least one position. Export a backup before deleting any custom item. Deleting a balcony also removes its positions and their saved records.
+
+Check the location, balcony and position together before recording an observation. A new location starts with a full sky until you [measure its opening](../BALCONY.md). If you move the tripod or switch the Mini between Alt/Az and EQ, check the opening again at the imaging lens.
+
+### If you cannot save a site
+
+- **Location access denied** — enter latitude and longitude in decimal degrees, negative for south and west. Enter elevation in metres above sea level.
+- **Wrong time zone** — the offline boundary map can be approximate near a border or coast. A live reading can fall back to the device zone. Enter the site's IANA name, such as `Europe/Rome`, so the planner applies daylight saving changes.
+- **Name already used** — select the original and choose **Edit** to correct it, or use a distinct name for a separate site. **Cancel → Keep editing** returns to the unsaved form. **Discard** abandons the draft.
+
+### Keep your records when upgrading
+
+For an upgrade from 1.4.1, follow pages 3 and 56. Stop the old script and keep its folder as a backup. Copy `observatory.json` beside the new `config.json`. To resume the previous view, also copy `astroscope-display.json`. If you added a site by hand in the old `config.json`, bring its entry across under the original ID to reconnect its records. Edit and save the site in **Observatories** so that future upgrades can carry it in `observatory.json`.
 
 ## Reproduce the guide on a computer
 
@@ -10,7 +37,7 @@ The mobile app runs separately from the desktop verification tools. Keep these t
 
 ## Run the release checks
 
-Use a desktop Python 3.10+ environment with the Europe/Rome time zone available. Run these commands in the AstroScope source directory with a fresh evidence directory.
+Use a desktop Python 3.10+ environment with IANA time-zone data available, including Europe/Rome and America/New_York. Run these commands in the AstroScope source directory with a fresh evidence directory.
 
 ```sh
 python3 -m pip install playwright pillow
@@ -33,6 +60,7 @@ By default the command builds a temporary iOS ZIP. Use `--ios AstroScope_Balcony
 | sky | Field fits and restore, tracking, camera pointing, defaults, mosaics, live and playback |
 | observing | Filtering, individual and grouped targets, charts, every scheduling strategy, imaging, logbook and report copy |
 | balcony | Opening editor, three models, masks, import, profile restore, synthetic camera calibration and edge review |
+| observatories | Built-in protection, simulated GPS and denied permission, time zones, manual entry, independent positions, transfers and deletion |
 
 Read `summary.json` first. The runner exits unsuccessfully if any group fails. The simulated connection failures in the browser tour are intentional. The generated Orion image and M42 crossing are test inputs. A successful browser run cannot establish physical iOS behaviour or the accuracy of measurements on a real balcony.
 
@@ -72,9 +100,11 @@ Use the same evidence directory for building and checking the PDF. A separate ca
 
 ## Confirm on hardware
 
-1. Stop the old script and keep a backup of observatory.json. Confirm the settings after updating. Verify that native opening, rotation, closing and reopening work in each host.
+1. Stop the old script and back up the project folder. Confirm the settings after updating. Verify that native opening, rotation, closing and reopening work in each host.
 2. With Balcony selected, change between Milano with the Passenger and Lozio with the Mini in EQ. Submit quickly and repeat after a longer pause. Confirm the final setup across the six tabs.
 3. Pan, inspect Fit FOV and Restore, choose All sky and return with Default. Check Night on every view, the photo picker and the host title bar. Verify persistence after a cold launch.
 4. Reopen the project after changing the setup, target order and active tab. Verify the app restores them. Switch between Auto and a chosen evening. Try Full screen, rotate, and use Exit to recover the standard view.
 5. On a network connection, open Wikipedia for M33 and a mosaic headed by M45. Check the browser opens the correct pages and return to the planner. The automated test intercepts the destinations before any external request.
 6. Compare the predicted field against the imaging camera near the walls and the ceiling. Test the beginning and end of an actual observing window.
+7. In **Observatories**, try a current location and a manual one. Check the suggested time zone and native permissions. If you decline GPS access, confirm that you can still enter coordinates.
+8. Add a test balcony and a second position. Set different openings, close and reopen the planner, then switch between them. Export the test site, import a new copy and verify its positions and logbook before removing the copy.

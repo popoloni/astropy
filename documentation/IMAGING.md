@@ -2,7 +2,7 @@
 
 ## Before dusk
 
-1. In **Setup** choose the site, telescope, mount and local evening. The observing date belongs to dusk, even if the best opportunity starts after midnight. Pick the twilight level and the minimum number of visible hours.
+1. In **Setup** choose the location, balcony, tripod position, telescope, mount and local evening. The observing date belongs to dusk, even if the best opportunity starts after midnight. Pick the twilight level and the minimum number of visible hours.
 2. In **Balcony** check the opening, camera angle and clearance. A different telescope height or a tilted equatorial base can change the opening. Refer to [Balcony setup](BALCONY.md).
 3. In **Plan → Imaging** enter the duration of a single exposure and the seconds you need for a change of target. Include repositioning, settling and refocusing in that allowance. The planner also reserves one allowance at dusk. Leave extra time for any longer initialization.
 4. Open **Targets**. The first launch uses **First visible**. Switch to **Best imaging** to compare scores or **Longest block** for uninterrupted time. Expand a target to see individual opportunities, the edge that ends each one, the predicted integration and any crop warning. Inspect **Charts → Altitude / time** and the camera field in **Sky** before choosing.
@@ -49,7 +49,7 @@ See [Exposure time](EXPOSURE.md) for Bortle, filters, gain, calibration, the Moo
 
 ## Recording an existing project
 
-Choose **Log time** on a target or scheduled block. Enter only the accepted integration actually acquired. In **Plan → Logbook** check the entry and adjust personal priority. The history is local to the selected site, telescope and mount. Only entries under the chosen filter through the selected local evening count towards its plan. Old entries use Astro or broadband. Keep the same target name, field and image orientation when continuing a project. Record a mosaic against the exact group. Progress on an individual keeps it out of new automatic groups. A changed grouping represents a different photographic field.
+Choose **Log time** on a target or scheduled block. Enter only the accepted integration actually acquired. In **Plan → Logbook** check the entry and adjust personal priority. The history is local to the selected position at that site, telescope and mount. Only entries under the chosen filter through the selected local evening count towards its plan. Old entries use Astro or broadband. Keep the same target name, field and image orientation when continuing a project. Record a mosaic against the exact group. Progress on an individual keeps it out of new automatic groups. A changed grouping represents a different photographic field.
 
 The estimate assumes accepted time is equally distributed across all panels. For a four-panel mosaic, 40 minutes logged means 10 minutes per panel. The ledger values past time at the mean sky quality for this plan and deducts accepted light-frame seconds before rounding the remainder to whole cycles at the current exposure setting. For a target needing 3,600 seconds, 100 seconds already accepted leaves 3,500 seconds, or exactly 500 seven-second frames. A completed project stays visible and takes no further scheduling time.
 

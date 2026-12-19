@@ -23,12 +23,12 @@ Compare the local dusk and dawn first. For the shipped site these are approximat
 | [astromultinightplanner.py](../../astromultinightplanner.py) | Plans one night with groups enabled, duplicate members hidden and partial integrations allowed. Use `--single-night` to require completion, or `--show-members` to keep individual members. |
 | [astroseasonplanner.py](../../astroseasonplanner.py) | Surveys a longer period. Compare the same dates and assumptions before drawing conclusions from a seasonal summary. |
 
-Use explicit site and scope options on the command line. The shipped scripts default to Cavriglia and Dwarf Mini in Alt/Az. The app starts with Milano and Vespera Passenger in Alt/Az on a fresh installation.
+Run `python3 astronightplanner.py --list-observatories` and use the `--location` and `--position` pair for your balcony. Match the scope and mount explicitly. The shipped scripts default to Cavriglia and Dwarf Mini in Alt/Az. The app starts with Milano and Vespera Passenger in Alt/Az on a fresh installation.
 
 ## If one target is missing
 
 1. **Catalogue.** A command-line `--object` or `--type` filter restricts the input before grouping. To reproduce a multi-object group, leave both filters off. App search narrows the displayed results after calculation.
-2. **Site and setup.** [Session configuration](../../config/session.py) combines the selected site, scope and mount with saved data from `observatory.json`. A phone and a desktop can have different balcony measurements, Bortle values and accepted exposures. Compare the [opening](../BALCONY.md) and [exposure settings](../EXPOSURE.md).
+2. **Site and setup.** [Session configuration](../../config/session.py) combines the selected site, tripod position, scope and mount with saved data from `observatory.json`. A phone and a desktop can have different balcony measurements, Bortle values and accepted exposures. Compare the [opening](../BALCONY.md) and [exposure settings](../EXPOSURE.md).
 3. **Visibility.** [Visibility calculations](../../astronomy/visibility.py) can return several intervals. The minimum visible duration and a long enough continuous block are separate checks. Edge times are numerical estimates. The measured obstructions and actual pointing accuracy limit how closely they predict a photograph.
 4. **Grouping.** [Mosaic selection](../../analysis/mosaic_analysis.py) checks compatible fields, common intervals and the camera sweep. Existing integration on an individual target can keep it out of a new group. See [the group example](../features/RECENT_UPDATES.md).
 5. **Completion.** A target can need more time than one clear block. Compare the remaining goal, frame duration and the multi-night setting. Log dates after the selected evening do not count toward that plan.

@@ -2,11 +2,17 @@
 
 A single geographic location can have several usable sky openings. A lens 5 cm to one side of its previous position can shift a nearby edge by about 2.9° at a 1 m distance. Record the setup at the **imaging lens**, including its height and position when the telescope is tracking.
 
+## Choose where to measure
+
+Open **Setup → Observatories**. Use **Location → Add** for a new address. At that address, use **Use current location** or enter decimal coordinates. Check elevation, time zone and Bortle class before saving. For another opening at the same address, use **Balcony → Add**. For a different lens position on that balcony, use **Tripod position → Add**. Give each a name you will recognise in the dark.
+
+To keep the existing setup while trying a different tripod height, **Duplicate** the position. The copy starts with its openings and imaging settings. Edge checks and accepted exposures stay with the original. Choose **Use this position** to return to Setup. See [the illustrated steps on pages 56–61](guide/AstroScope_Guide.pdf).
+
 ## First evening checklist
 
 1. Mark the tripod feet and leg extensions. Record the lens height and any wedge angle. Check that the telescope has room to slew and track. The optical model does not check mechanical clearance.
-2. In **Setup**, select the observing site, telescope and mount. Check the [imaging field](INSTRUMENTS.md) and the date. Vespera Passenger Alt/Az, DWARF mini Alt/Az and DWARF mini EQ each store a separate opening at each site.
-3. Go to **Balcony → Opening**. Choose one method from the table below. Until a profile is saved, the starting angles come from the site's configuration. They are estimates.
+2. In **Setup**, select the location, balcony, tripod position, telescope and mount. Tap **View updated night**. Check the [imaging field](INSTRUMENTS.md) and the date. Vespera Passenger Alt/Az, DWARF mini Alt/Az and DWARF mini EQ each store a separate opening at each tripod position.
+3. Go to **Balcony → Opening**. Choose one method from the table below. Until a profile is saved, the starting angles come from the site's configuration. A new location starts with a full sky. Measure it before relying on visibility times.
 4. Draw obstructions such as a post or drainpipe. Check camera rotation and add an inward buffer. Tap **Apply & replan**. A draft affects the preview only.
 5. In **Sky**, inspect the telescope outline at several times near the proposed start and end. In **Charts**, compare **Altitude / time** with **Sky paths**. In **Targets**, compare longest continuous blocks. Check **Plan** for scheduled integrations.
 6. Verify several boundaries with short individual images. Record the times and the edge in **Balcony → Edge checks**. Repeat after changing tripod position, mounting angle or hardware.
@@ -70,7 +76,7 @@ Only **centre crossings** at the upper and lower boundaries feed the automatic a
 
 ## Profile format and Python API
 
-Profiles are saved by site ID, instrument ID and mount in the root `observatory.json`. Use **Import or copy this profile** to keep a backup or load a draft for another setup. Recheck the dimensions for its lens. All values below are illustrative.
+Each position, instrument and mount has its own opening in `observatory.json`. For the entire location including history, use **Setup → Observatories → Export**. To transfer just the opening, use **Import or copy this profile** to keep a backup or load a draft for another setup. Recheck the dimensions for its lens. All values below are illustrative.
 
 ```json
 {
@@ -104,7 +110,7 @@ The following example works from the project root without third-party packages.
 
 ```python
 from astronomy.balcony import Balcony
-from config.session import SITES, SCOPES
+from config.session import SCOPES, site_directory
 
 profile = {
     "mode": "mask",
@@ -112,7 +118,7 @@ profile = {
     "margin": 0.5,
     "roll": 0,
 }
-opening = Balcony(profile, SITES["cavriglia"], SCOPES["dwarf_mini"], "eq")
+opening = Balcony(profile, site_directory()["cavriglia"], SCOPES["dwarf_mini"], "eq")
 print(opening.bounds(350))             # Lower and upper altitude before exclusions
 print(opening.angle(48, 350))          # Local camera angle in degrees
 print(opening.corners(48, 350))        # Clockwise or counterclockwise [az, alt] pairs

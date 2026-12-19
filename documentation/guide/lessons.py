@@ -8,7 +8,7 @@ def lesson(key,title,intro,a,b,c,check):
 section('Start here')
 lesson('launch-sky','Install or update AstroScope',
 'Choose one launcher. Keep the entire project together so the local web interface can find the catalogs, optics and planning engine.',
-'Keep your measurements|Stop the old script. Extract 1.4.1 to a new folder. Copy observatory.json next to config.json. Keep custom site IDs. For a fresh start in Milano, leave astroscope-display.json in the old folder. Copy it only to resume your previous view and site.',
+'Keep your measurements|Stop the script. Keep the old folder and extract 1.4.2 separately. Copy observatory.json beside the new config.json. To resume your view, also copy astroscope-display.json. For custom sites added by hand, see page 56.',
 'Pythonista|Copy the entire folder containing config.json into Pythonista. Run mobile_app/main.py. The app opens its own local view. No package installation is required.',
 'Juno 5|Open the project root. Run mobile_app/main.py as the script target. Choose Output → Browser. Keep Juno running. Full screen expands the map within this pane.',
 'The first launch opened Sky at Milano with Vespera Passenger in Alt/Az. No target was selected. At 19:45 CET on 17 December 2026 the map followed the local clock. Tap the active Sky tab to reveal Setup.')
@@ -20,19 +20,19 @@ lesson('targets','Start with tonight’s sky',
 'At Milano on 17 December the Mini Alt/Az setup returned 83 targets. The same test date with the Passenger produced 57 rows, including mosaics. Each setup uses its own opening and field.')
 lesson('setup','Choose the site, telescope and mount',
 'Select the physical setup you will actually use. The Mini on an EQ wedge and the same Mini on a level base have independent profiles.',
-'Select the three fields|Choose Observing site, Telescope and Mount. To switch back from a different setup, tap Use Milano · Vespera Passenger. The Passenger uses Alt/Az. The Mini supports Alt/Az and EQ.',
+'Select your equipment|Choose the observing site and, when shown, the balcony and tripod position. Select the telescope and mount. The Passenger uses Alt/Az. The Mini supports Alt/Az and EQ. To add a place, open Observatories (page 56).',
 'Set the evening|Leave the date blank for Auto or choose the local date of dusk. Civil, Nautical and Astronomical start with the Sun 6°, 12° or 18° below the horizon. A deeper twilight shortens the planning window.',
 'Choose the threshold|Min. visible uses total clear time. Set it to 0 to see brief opportunities. Allow multi-night integration permits partial imaging. Hide duplicate members keeps grouped objects from filling the list twice.',
 'With the Passenger selected, the preview showed the IMX585, a 2.4° × 1.8° imaging field and a 4.16° × 4.16° mosaic preset. Tap View updated night.')
 lesson('updated','Check a changed setup',
-'The planner previews changes of site, scope and mount. View updated night saves exposure edits and retries a failed preview.',
-'Check the heading first|The evening card names the site, instrument and mount. Verify all three before measuring a balcony or recording time. The previously active tab stays selected.',
+'The planner previews a new site, position, scope or mount. View updated night saves exposure edits and retries a failed preview.',
+'Check the heading first|Verify the site, tripod position, instrument and mount before measuring or recording time. Use Milano · Vespera Passenger returns to the original rig. The previously active tab stays selected.',
 'While calculating|The six tabs become dim until the latest night is ready. You can still change Setup. If an earlier result arrives late, the app discards it. There is no need to tap the button repeatedly.',
 'Move between views|Tap a tab to open it. Tap the active tab again to return to the header. On Targets, the clock stays directly under the tabs. Only the content below it scrolls.',
 'The test changed from a Mini in EQ at Lozio to the Passenger at Milano. The opening, sensor, schedule, report, charts and sky all reflected the new setup.')
 lesson('resume','Continue where you left off',
 'Stop and rerun the script in the same project folder. AstroScope reads the last working setup and recalculates the night.',
-'Read the restored view|The app remembers your site, telescope, mount, active tab, subviews, sorting, target type, map layers and strategy. It also keeps the search, hour and target for the same setup and evening.',
+'Read the restored view|The app remembers your site and position, telescope, mount, tab, subviews, sorting, target type, map layers and strategy. It also keeps the search, hour and target for the same setup and evening.',
 'Choose Auto or a date|Auto follows the next night. A date chosen in Setup or with the arrows stays selected until Setup → Auto. A new evening or different rig clears the old target, search and time filter. Zoom and full screen are temporary.',
 'Reset only the view|Stop the app. Move astroscope-display.json to a backup to reset the display, including red mode. Leave observatory.json in place to keep your openings, exposure settings and logbook.',
 'After a new server and browser started, Targets reopened at Lozio with the Mini in EQ. Individual, Name, the NGC search and 21:00 CET were restored. Auto then advanced to 18 December and cleared the search and hour.')
@@ -153,9 +153,9 @@ lesson('grid','Compare mosaic groups',
 'The Mini EQ run returned 15 groups. The grid showed one card per group, and opening the first card selected its matching detail view.')
 
 section('Estimate exposure')
-lesson('exposure-mini','Set the sky for each balcony',
+lesson('exposure-mini','Set the sky for each location',
 'Start in Setup. This worked example uses test values for Milano on 17 December 2026. They are illustrative, so keep your own measurements.',
-'Choose a Bortle class|Class 1 is very dark and class 9 is a bright inner city. Each site keeps its own class. Two balconies can have separate site IDs even at the same address.',
+'Choose a Bortle class|Class 1 is very dark and class 9 is a bright inner city. All balconies and tripod positions at a location share its class. Use separate locations for different sky brightness settings.',
 'Use a meter if available|Take a clear, moonless zenith reading in mag/arcsec². Enter it as Moonless SQM. A lower value means a brighter sky. Leave it empty to use the Bortle estimate. The model adds the Moon itself.',
 'Save and check|Set the camera and filter below. View updated night saves the exposure edits. The site value stays with Milano when you switch telescopes. Cancel discards your exposure edits.',
 'The test changed Milano to class 8 with SQM 18.4, then set Lozio to class 4 with no meter reading. Both sites retained their values. These are sample settings, not measured conditions.')
@@ -180,7 +180,7 @@ lesson('exposure-diagnostics','Check panels and moonlight',
 lesson('exposure-logbook','Plan for a specific feature',
 'From a target, tap Log time. Use this option when you have a defensible surface brightness for a specific part of an object.',
 'Use the correct units|Enter the broadband brightness of the feature above the atmosphere, in magnitudes per square arcsecond. Avoid using the integrated catalogue magnitude or the SQM reading here.',
-'Keep the field consistent|The override is specific to the target, site, telescope and mount. It applies across filters. Use zero minutes to update just the estimate. Clear the feature field to restore the catalogue mean.',
+'Keep the field consistent|The override is specific to the target, tripod position, telescope and mount. It applies across filters. Use zero minutes to update just the estimate. Clear the feature field to restore the catalogue mean.',
 'Credit the correct stack|Enter only new accepted minutes. Across four equally exposed panels, 12 minutes means three per panel. Astro and dual-band sessions have separate totals. Legacy log entries count as broadband.',
 'Using a hypothetical brighter feature at 22.50 mag/arcsec² illustrates sensitivity to the chosen detail. The Mini EQ test credited 12 minutes to Duo-Band HO. Changing to Astro left the other stack untouched.')
 lesson('exposure-custom','Read the time you need tonight',
@@ -210,7 +210,7 @@ lesson('booking','Inspect a scheduled booking',
 'Prepare the sequence|Check the expected number of frames against the time available. Allow for focus and settling. Enter the chosen times and target in the telescope controller.',
 'The 20:12:35–20:15:25 CET block opened at 20:14:00 CET. The map labels the time to the minute. The test compared the underlying slider value with the booking midpoint.')
 lesson('imaging','Set exposure and scoring',
-'Open Plan → Imaging. These settings are saved separately for each site, telescope and mount. Verify the mode at the top.',
+'Open Plan → Imaging. Each tripod position, telescope and mount combination has its own settings. Verify the mode at the top.',
 'Enter realistic timings|Frame is the length of one exposure in seconds. Setup includes slew, settling and refocus. Choose a value available in the telescope software. The displayed cap is a planning limit.',
 'Tune the ranking|Default weights are 30 for continuous time, 25 for completion, 15 for altitude, 15 for Moon avoidance, 10 for framing and 5 for priority. They are relative. At least one must stay positive.',
 'Save and check|Reset weights restores the defaults in the form. Save and recalculate applies the values and rebuilds the plan. A zero weight removes a preference, while physical obstructions still apply.',
@@ -230,7 +230,7 @@ lesson('report','Save the night report',
 
 section('Measure the balcony')
 lesson('angles','Choose an opening model',
-'Mark the tripod feet and the imaging lens height. Measure each instrument in its observing position, including the Mini on the wedge.',
+'Choose the position in Setup (page 59). Mark the tripod feet and lens height. Measure each instrument where you use it, including the Mini on its wedge.',
 'Angles for a quick survey|Open Balcony → Opening → Angles. Drag the altitude handles or type the lowest and highest clear heights. Uniform values give a simple rectangular approximation.',
 'Dimensions for near edges|Use Dimensions when the side walls, rail and ceiling are straight and you can measure their distances. The apparent ceiling height changes as you look sideways.',
 'Measured for irregular edges|Choose Measured for sloping or broken outlines. Add exclusion shapes for posts. Use Photo fit when a wide camera can capture the outline and reliable references.',
@@ -275,7 +275,7 @@ lesson('guard','Keep, discard or transfer a draft',
 'Opening edits affect the preview first. If you leave with changes pending, the app asks what to do with the draft.',
 'Keep editing|Choose Keep editing to return to the controls. Apply & replan saves the new profile and recomputes the night. Discard draft abandons the edits and continues to the other view.',
 'Transfer a profile|Expand Import or copy this profile. Use Copy profile to keep a text backup. Paste the saved text and select Load draft. Review the preview and rotation before applying it to another setup.',
-'Protect your records|Site defaults resets the working outline. A profile copy includes geometry settings only. Keep the whole observatory.json file to preserve log entries, weights and edge checks.',
+'Protect your records|Site defaults resets the working outline. Copy profile carries geometry alone. To transfer every position, log entry and edge check at this location, use Observatories → Export (page 60).',
 'The walkthrough tried to leave an edited opening. The protection prompt appeared and the draft survived Keep editing. Profile import and restoration were checked separately.')
 lesson('applied','Verify the change across the app',
 'Once you have applied a new opening, confirm the effect before relying on the schedule.',
@@ -341,3 +341,56 @@ lesson('retry','Recover a failed update',
 'If the server stopped|Keep Pythonista or Juno active. Stop the old run, launch mobile_app/main.py and use the new view. An earlier browser address belongs to the previous run. Confirm all project files are local.',
 'If a save was interrupted|When the app confirms Saved, retry only the refresh. If it cannot confirm the write, reopen the relevant entry before repeating it. Check the project is writable. Never delete observatory.json to resolve a connection issue.',
 'Seven deliberate connection losses exercised automatic retry, View updated night and Try again. The test recovered the selected instrument. The original iPhone transport failure could not be independently reproduced.')
+
+section('Manage observatories')
+lesson('obs-manager','Choose a location or balcony',
+'Tap the active tab to return to the header. Open Setup → Observatories. Save or cancel pending exposure edits first.',
+'One location per site|A location holds the coordinates, elevation, time zone and sky brightness. Use Add for a new address. If you have two balconies at home, add the second to your existing location to share those details.',
+'Keep your old measurements|After copying observatory.json, open the original location, Main balcony and Main position. Select the same telescope and mount as before. Your existing opening and logbook belong to this combination.',
+'Upgrading a hand-edited site|If you added a site directly in config.json, copy its entry into the locations section of the new file with the same ID before launch. In Observatories, edit and save the site to retain it for future updates.',
+'Milano, Lozio and Cavriglia are protected. The manager keeps Delete unavailable for these locations. Renaming a built-in location leaves its protection in place.')
+lesson('obs-gps','Add a site by GPS or by hand',
+'Tap Add under Location. Enter a distinct name, such as Turin observatory. Request GPS only when standing at the observing site.',
+'Use current location|Tap to request a reading. Review accuracy and elevation. If location access is blocked, fill in the form by hand. A live reading can suggest the device zone when the offline map has no match.',
+'Plan for a remote site|Enter decimal degrees, negative for south and west, and metres above sea level. Review the suggested time zone or type an IANA name. For Turin, try 45.0703°, 7.6869°, 239 m and Europe/Rome. The clock follows summer time.',
+'Save the sky conditions|Set the Bortle class and tap Save location. To correct a value, select Edit. When a Moonless SQM reading is set in Setup, it takes precedence over the Bortle estimate. Clear it to use the class again.',
+'The simulated GPS readings returned America/New_York for New York and Europe/Rome for Turin while the device stayed on Italian time. Check the zone near a border or coastline.')
+lesson('obs-position','Add a second view from home',
+'Choose the location first. Each balcony has its own list of tripod positions, so moving a few steps can give you a different sky opening.',
+'Name the balcony|In the balcony section, tap Add. Enter a useful name such as West balcony. Tap Save balcony. Use Edit to rename the existing Main balcony after a familiar feature or direction.',
+'Mark the tripod position|Select the balcony and tap Add in the position section. Choose a repeatable reference such as Window side. Tap Save position. Mark the tripod feet and note the leg extensions before measuring.',
+'Copy a similar setup|Duplicate gives a similar position its own copy of the settings and opening. Take new measurements at the imaging lens. Even a small movement can change a nearby edge by several degrees.',
+'The walkthrough added West balcony and Window side. Switching the active balcony changed the available positions without creating another geographic location.')
+lesson('obs-setup','Match the opening to the telescope',
+'In Observatories choose the location, balcony and position. Tap Use this position. Confirm the selected setup before planning.',
+'Check the selectors|In Setup, choose the balcony and tripod position when those selectors appear. Select the telescope and mount. Tap View updated night. Check that the selected position is the one you measured.',
+'Measure the opening|New locations start with a full sky. Open Balcony → Opening. Set Dimensions for straight edges or Measured for an irregular skyline. Add exclusions and tap Apply & replan. See pages 38 to 46.',
+'Repeat for the wedge|Vespera Passenger in Alt/Az, DWARF Mini in Alt/Az and the same Mini in EQ each need a separate check. Switching positions changes the opening, edge observations and recorded integration for that setup.',
+'At Window side the test saved lower limits of 12° for the Passenger, 23° for the Mini in Alt/Az and 34° in EQ. Another tripod position used 42° in EQ. Switching back recovered each value.')
+lesson('obs-backup','Move an observatory to another device',
+'Export one location when you want to move its balconies, positions, equipment profiles and observing records together. Keep the file private.',
+'Export from the source|Choose the location and tap Export. Use Save JSON or Copy JSON. If file saving is unavailable, copy the complete text. It includes coordinates, brightness settings, openings, edge checks and the logbook.',
+'Import at the destination|Open Observatories → Import. Choose the saved file or paste the full JSON. Tap Import as new. Check the new name, positions and logbook before using the imported setup.',
+'Choose what to transfer|For one opening alone, use the profile controls on page 45. For a complete upgrade, keep the old project and follow page 3. Check shared camera settings and the selected filter on the destination device.',
+'Import created Turin observatory (2) and kept the original. The copy retained the 34° lower limit for the Mini in EQ and two minutes in the logbook. Confirm the location before adding another entry.')
+lesson('obs-delete','Duplicate or remove a setup',
+'Use a duplicate to test a different arrangement. Export the location before deleting any part of it so you can recover its records.',
+'Start a separate history|Select Duplicate beside the item you want to copy and give it a distinct name. Copied settings and openings provide a starting point. Logbook time and edge observations stay with the original.',
+'Check the level|Deleting a position removes its own setups. Deleting a balcony also removes its positions. Deleting a custom location removes everything under it. Read the name and scope of the confirmation carefully.',
+'Keep a usable setup|Cancel if the wrong item is shown. Each location needs a balcony and each balcony needs a position. Add a replacement first if you need to remove the last one. Built-in locations remain protected.',
+'Cancel left Turin copy unchanged. After the test confirmed its deletion, Milano was selected again. Restore previous opening can undo a geometry change only. For a deleted location, import its backup.')
+
+
+# Direct links for readers who need to set up a new location before planning.
+related = {
+    'launch-sky': 'obs-manager',
+    'setup': 'obs-manager',
+    'angles': 'obs-setup',
+    'guard': 'obs-backup',
+    'obs-manager': 'obs-gps',
+    'obs-gps': 'exposure-mini',
+    'obs-position': 'obs-setup',
+    'obs-setup': 'angles',
+    'obs-backup': 'guard',
+    'obs-delete': 'obs-backup',
+}

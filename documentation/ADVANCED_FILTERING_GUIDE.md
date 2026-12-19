@@ -17,7 +17,7 @@ Open **Targets**. Clear the search, set **All targets** and **Whole night**, the
 
 ## Change what the planner calculates
 
-In **Setup**, confirm the observing site, scope, mount and evening. Tap **View updated night** after making changes.
+In **Setup**, confirm the location, balcony, tripod position, scope, mount and evening. Tap **View updated night** after making changes.
 
 1. For a shorter dark period, change **Twilight** from civil (Sun at −6°) to nautical (−12°) or astronomical (−18°).
 2. Lower **Min. visible (h)** to include short visits. Two clear intervals of 40 minutes each pass a one-hour threshold. A continuous one-hour exposure still needs a longer interval.

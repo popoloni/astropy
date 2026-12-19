@@ -20,7 +20,6 @@ _CHOICES = {
     'twilight': ('civil', 'nautical', 'astronomical'),
     'strategy': tuple(mode.value for mode in SchedulingStrategy),
     'scope': session.SCOPES,
-    'location': session.SITES,
 }
 
 
@@ -28,12 +27,23 @@ def display_file():
     return session.STORE.with_name('astroscope-display.json')
 
 
-def clean(values):
+def clean(values, sites=None):
     """Drop obsolete IDs, unsupported mounts and malformed saved fields individually."""
     if not isinstance(values, dict):
         return {}
     result = {k: values[k] for k, choices in _CHOICES.items()
               if isinstance(values.get(k), str) and values[k] in choices}
+    location = values.get('location')
+    if isinstance(location, str):
+        if sites is None:
+            sites = session.site_directory()
+        if location in sites:
+            result['location'] = location
+            position = values.get('position')
+            if isinstance(position, str) and any(
+                position == p['id'] for b in sites[location]['balconies'] for p in b['positions']
+            ):
+                result['position'] = position
     scope = session.SCOPES.get(result.get('scope'), {})
     if values.get('mount') in scope.get('mounts', []):
         result['mount'] = values['mount']
@@ -55,17 +65,26 @@ def clean(values):
                     result[k] = value
             except ValueError:
                 pass
+    # A missing position in a 1.4.1 file means the original viewpoint.
+    # An explicit ID that has since disappeared belongs to a different
+    # viewpoint. Keep the display choices, but drop its night filters.
+    if 'position' in values and 'position' not in result:
+        for key in ('evening', 'selected', 'ledgerTarget', 'query', 'at', 'pathChoice'):
+            result.pop(key, None)
     return result
 
 
-def read():
+def _read_raw():
     try:
         saved = json.loads(display_file().read_text(encoding='utf-8'))
     except (OSError, ValueError, RecursionError):
         saved = {}
-    if not isinstance(saved, dict):
-        saved = {}
-    return {'red': saved.get('red') is True, 'preferences': clean(saved.get('preferences'))}
+    return saved if isinstance(saved, dict) else {}
+
+
+def read(sites=None):
+    saved = _read_raw()
+    return {'red': saved.get('red') is True, 'preferences': clean(saved.get('preferences'), sites)}
 
 
 def update(**changes):
@@ -93,4 +112,4 @@ def set_display(red):
 
 
 def red_enabled():
-    return read()['red']
+    return _read_raw().get('red') is True

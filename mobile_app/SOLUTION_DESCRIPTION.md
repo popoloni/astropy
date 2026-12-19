@@ -1,6 +1,6 @@
 # Find your way around AstroScope
 
-Run [main.py](main.py) with the full project available. Tap the active tab to return to the header. **Setup** changes the observing site and equipment, **Night** turns the planner red and the date arrows move one evening at a time.
+Run [main.py](main.py) with the full project available. Tap the active tab to return to the header. **Setup → Observatories** manages locations, balconies and tripod positions. **Setup** also selects the equipment. **Night** turns the planner red and the date arrows move one evening at a time.
 
 [Installation](../documentation/mobile-app/SETUP_GUIDE.md) · [One evening in Milano](../documentation/MOBILE_APP_SOLUTION.md) · [App manual (PDF)](../documentation/guide/AstroScope_Guide.pdf)
 
@@ -19,7 +19,7 @@ Run [main.py](main.py) with the full project available. Tap the active tab to re
 
 A target opened in **Targets** becomes the selection in **Sky** and **Charts**. For a mosaic, open a member to inspect its individual visibility and Wikipedia link. The grouped view uses the shared opportunity and links to the first member.
 
-After changing site or equipment, use **View updated night**. Check the header and the opening for that combination. Saved profiles, logs and frame settings depend on the site, telescope and mount. Filter and gain follow the telescope. Site brightness follows the observatory. A camera's planned integration can change with the filter, Moon and time of night.
+After changing position, site or equipment, use **View updated night**. Check the header and the opening for that combination. Saved profiles, logs and frame settings depend on the selected tripod position at that site, telescope and mount. Filter and gain follow the telescope. Site brightness follows the observatory. A camera's planned integration can change with the filter, Moon and time of night.
 
 The last working setup and tab return on relaunch. A selected object, hour and search resume for the same setup and evening. Full screen, unsaved edits, exact zoom and playback are temporary. See [upgrade and recovery](EVOLUTION_PLAN.md) to move your measurements or reset the display.
 

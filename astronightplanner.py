@@ -33,6 +33,7 @@ from analysis import (
     print_combined_report, print_objects_by_type, ReportGenerator
 )
 from utilities.time_sim import get_current_datetime, get_simulated_datetime
+from utilities.observatory_cli import add_observatory_arguments, print_observatories
 
 # Some existing scripts import plot helpers from this module. Resolve those
 # imports lazily so report-only sessions never initialize a graphics backend.
@@ -64,11 +65,11 @@ def main(argv=None, *, multi_night=False):
     parser.add_argument('--object', type=str, default=None, help='Specific object to display')
     parser.add_argument('--type', type=str, default=None, help='Filter by object type')
     parser.add_argument('--report-only', action='store_true', help='Show only the text report')
-    from config.session import DEFAULTS, SITES, SCOPES, selection
+    from config.session import DEFAULTS, SCOPES, selection
     from config import settings
     parser.add_argument('--schedule', choices=[v.value for v in SchedulingStrategy],
                         default='best_imaging_window', help='Scheduling strategy to plot')
-    parser.add_argument('--location', choices=SITES, default=DEFAULTS['location'])
+    add_observatory_arguments(parser)
     parser.add_argument('--scope', choices=SCOPES, default=DEFAULTS['scope'])
     parser.add_argument('--mount', choices=['altaz','eq'], default='altaz')
     parser.add_argument('--threshold', type=float, default=DEFAULTS['threshold'])
@@ -90,6 +91,9 @@ def main(argv=None, *, multi_night=False):
                       help='When used with --mosaic, exclude individual objects that are already part of mosaic groups from standalone display')
     
     args = parser.parse_args(argv)
+    if args.list_observatories is not None:
+        print_observatories(args.list_observatories)
+        return
     strategy = SchedulingStrategy(args.schedule)
     multi_night = multi_night and not args.single_night
     params = {k:v for k,v in vars(args).items() if v is not None}

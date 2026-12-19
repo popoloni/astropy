@@ -8,7 +8,7 @@ Each script starts a planner with common options already selected. Use the full 
 python3 wrappers/run_report_only.py --date 2026-12-17 --location milano --scope vespera_passenger --mount altaz --object M44
 ```
 
-Check the evening, site and telescope at the top. With the supplied settings the window runs from **17:14 CET** to **07:24 CET** the next morning. Omit `--date` to use the current or next night. Without a site and scope the repository defaults to Cavriglia and DWARF Mini in Alt/Az. To match the app, pass your choices explicitly and use the same `observatory.json`.
+Check the evening, site and telescope at the top. With the supplied settings the window runs from **17:14 CET** to **07:24 CET** the next morning. Omit `--date` to use the current or next night. Without a site and scope the repository defaults to Cavriglia and DWARF Mini in Alt/Az. To match the app, use the same `observatory.json`. Run `python3 astronightplanner.py --list-observatories` and copy the `--location` and `--position` pair for the desired balcony and tripod position. Match the scope and mount as well.
 
 ## Choose a shortcut
 

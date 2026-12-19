@@ -30,7 +30,7 @@ python3 -S astromultinightplanner.py --report-only --date 2026-12-17 --location 
 
 Look for Milano, Vespera Passenger, Sony IMX585, 2.4° × 1.8° and an observing window of **17:14 to 07:24 CET**. Use the [same evening in the app](MOBILE_APP_SOLUTION.md). Check the report before comparing row counts. A list that groups mosaic members can have fewer selectable rows than visible objects.
 
-To compare results from a personal setup, use matching catalogues, `config.json`, equipment IDs and [observatory data](mobile-app/SETUP_GUIDE.md). A fresh checkout has no record of your measured opening, filter choices or previous exposures.
+To compare results from a personal setup, use matching catalogues, `config.json`, equipment IDs, tripod position and [observatory data](mobile-app/SETUP_GUIDE.md). A fresh checkout has no record of your measured opening, filter choices or previous exposures.
 
 ## Check a circular target in Python
 

@@ -20,7 +20,8 @@ SUITES = {
     'sky': 'browser_sky_views.py',
     'navigation': 'browser_navigation.py',
     'observing': 'browser_observing_guide.py',
-    'balcony': 'browser_balcony_guide.py'
+    'balcony': 'browser_balcony_guide.py',
+    'observatories': 'browser_observatories.py',
 }
 
 
@@ -63,7 +64,9 @@ def main():
         results['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
         step('stdlib',['-S','-W','error','-m','unittest','-v','tests.test_night_transport', 'tests.test_preferences', 'tests.test_wiki',
                        'tests.test_exposure', 'tests.test_panel_grid', 'tests.test_moon_sky', 'tests.test_reporting_exposure',
-                       'tests.test_ios_refresh','tests.test_setup_changes','tests.test_ios_night_plan'])
+                       'tests.test_ios_refresh','tests.test_setup_changes','tests.test_ios_night_plan',
+                       'tests.test_observatories', 'tests.test_observatory_transport',
+                       'tests.test_geolocation','tests.test_observatory_cli'])
         step('hosts',['-S','-W','error','-m','unittest','-v','tests.test_mobile_hosts',
                       'tests.test_mobile_relaunch'])
         # The browser scripts run in separate processes with their own

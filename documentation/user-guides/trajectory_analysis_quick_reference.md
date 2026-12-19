@@ -10,6 +10,8 @@ From the full project root, run
 python3 astroseasonplanner.py --month 12 --no-plots --location milano --scope vespera_passenger --mount altaz
 ```
 
+Use `python3 astroseasonplanner.py --list-observatories` and copy the `--location` and `--position` pair to compare a particular balcony and tripod position. Without `--position`, the planner uses the first position of the first balcony at that location.
+
 The planner uses the current year at the selected site. Check the year, time zone and instrument in the first few lines. Look for **Week Comparison** and the starred row, then check **Top 5 Recommendations**. The report also lists the best weeks for individual objects.
 
 | Period | Replace `--month 12` with |
@@ -29,7 +31,7 @@ For example, Thursday of ISO week 51 in 2026 falls on 17 December. Use the actua
 python3 astronightplanner.py --report-only --date 2026-12-17 --location milano --scope vespera_passenger --mount altaz --mosaic
 ```
 
-For partial integrations, run `astromultinightplanner.py` with the same site, date and instrument. On iOS, enter these settings in **Setup** and use **Plan → Tonight**.
+For partial integrations, run `astromultinightplanner.py` with the same site, position, date and instrument. On iOS, enter these settings in **Setup** and use **Plan → Tonight**.
 
 ## Show the weekly chart
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081322">
-<title>AstroScope 1.4.1 · Night planner</title>
+<title>AstroScope 1.4.2 · Night planner</title>
 <style>
 :root {
   color-scheme: dark;
@@ -189,6 +189,11 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
 .wiki:active{color:var(--text)}
 .info .object-ref{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap}
 #retry:not([hidden]){display:block}
+#manageObservatories { color:var(--accent); font-size:13px; padding-inline:10px }
+#settings .site-picker { min-width:0; align-self:end }
+#settings .site-picker .row { margin-bottom:5px }
+#site, #siteSky, #homeRig, #night .row > div, #fieldBody h2 { min-width:0; overflow-wrap:anywhere }
+#night .row > div { flex:1 }
 </style>
 </head>
 <body>
@@ -212,10 +217,18 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
     <button id="edit" aria-expanded="false" aria-controls="settings" disabled>Setup</button>
   </div>
 </header>
+<section id="observatories" aria-label="Observatories" hidden></section>
 <form id="settings" hidden class="card">
   <fieldset id="fields" class="grid">
     <button type="button" class="full" id="homeRig" hidden></button>
-    <label class="wide">Observing site<select id="location" name="location"></select></label>
+    <div class="wide site-picker">
+      <div class="row spread"><label for="location">Observing site</label>
+        <button type="button" id="manageObservatories" aria-controls="observatories">Observatories</button>
+      </div>
+      <select id="location" name="location"></select>
+    </div>
+    <label class="wide" hidden>Balcony<select id="balconySelect"></select></label>
+    <label class="wide" hidden>Tripod position<select id="position" name="position"></select></label>
     <label class="wide">Telescope<select id="scope" name="scope"></select></label>
     <label class="wide">Mount<select name="mount" id="mount"></select></label>
     <label class="wide">Evening date · blank for automatic
@@ -322,5 +335,8 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
 <script src="photo.js"></script>
 <script src="charts.js"></script>
 <script src="field.js"></script>
+<script src="tz.js"></script>
+<script src="geolocation.js"></script>
+<script src="observatories.js"></script>
 <script src="planner.js"></script>
 </body></html>

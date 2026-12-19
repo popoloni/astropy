@@ -11,6 +11,7 @@ Run `mobile_app/main.py`. Tap the active tab to return to the header and open **
 | Setting | Value |
 | --- | --- |
 | Observing site | Milano |
+| Balcony and tripod position | Main balcony · Main position. Check in **Setup → Observatories**. |
 | Telescope and mount | Vespera Passenger · Alt/Az |
 | Evening date | 17 December 2026 |
 | Twilight and minimum visibility | Civil · 1 hour |

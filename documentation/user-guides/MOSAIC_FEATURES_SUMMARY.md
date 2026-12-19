@@ -4,7 +4,7 @@ A **group** tells you which objects can share a composition. A **panel** covers 
 
 ## Check a composition
 
-1. In **Setup** choose the site, telescope and mount. Tap **View updated night**.
+1. In **Setup** choose the location, balcony, tripod position, telescope and mount. Tap **View updated night**.
 2. In **Targets**, choose **Mosaics** and expand a group. Read the shared interval first, then compare the individual member times. For one large object, choose **Individual**.
 3. Open **Exposure and panels**. Check the grid, frame count per panel, total exposure and any crop or missing-magnitude warning. Use **Sky → Fit FOV** to see a single frame and **Sweep** when available to inspect the mosaic against the balcony edges. **Restore** returns to the previous view. Confirm the composition in the telescope controller.
 
