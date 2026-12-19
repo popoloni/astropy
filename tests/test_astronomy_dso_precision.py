@@ -163,10 +163,10 @@ class DSOPrecisionAccuracyTests(unittest.TestCase):
         test_objects = [
             self.messier_catalog[0],   # M1 Crab Nebula
             self.messier_catalog[6],   # M42 Orion Nebula  
-            self.messier_catalog[10],  # M31 Andromeda Galaxy
-            self.messier_catalog[13],  # M51 Whirlpool Galaxy
-            self.messier_catalog[21],  # M13 Hercules Cluster
-            self.messier_catalog[41],  # M45 Pleiades
+            self.messier_catalog[10],  # M97 Owl Nebula
+            self.messier_catalog[13],  # M33 Triangulum Galaxy
+            self.messier_catalog[21],  # M106
+            self.messier_catalog[41],  # M37
         ]
         
         for test_time in self.test_times[:3]:  # Test 3 times
