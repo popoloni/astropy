@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AstroScope — Astrophotography planner for iPhone and iPad</title>
-  <meta name="description" content="Plan your night of deep-sky photography around the view from your balcony. Check target visibility, framing, and exposure. Free AstroScope 1.4.1 download for Pythonista and Juno.">
+  <meta name="description" content="Plan your night of deep-sky photography around the view from your balcony. Check target visibility, framing, and exposure. Free AstroScope 1.4.2 download for Pythonista and Juno.">
   <meta name="theme-color" content="#03060b">
   <link rel="canonical" href="https://popoloni.github.io/astropy/">
   <meta property="og:title" content="AstroScope — The night sky, right on time.">
@@ -34,7 +34,7 @@
         <a href="#overview" aria-current="location">Overview</a>
         <a href="#features">Features</a>
         <a href="#telescopes">Telescopes</a>
-        <a href="downloads/AstroScope-Guide-1.4.1.pdf" target="_blank" rel="noopener">User guide <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+        <a href="downloads/AstroScope-Guide-1.4.2.pdf" target="_blank" rel="noopener">User guide <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
       </div>
       <a class="pill small" href="#download">Download</a>
     </nav>
@@ -46,7 +46,7 @@
           <h1 id="headline">The night sky,<br><span>right on time.</span></h1>
           <p>AstroScope shows you what’s visible from your balcony, when to shoot and how long to expose.</p>
           <div class="actions">
-            <a class="pill" href="downloads/AstroScope-Balcony-1.4.1-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
+            <a class="pill" href="downloads/AstroScope-Balcony-1.4.2-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
             <a class="text-link" href="#features">Explore features <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
           </div>
           <small>For iPhone and iPad · Requires Pythonista 3.4 or Juno 5</small>
@@ -72,12 +72,16 @@
       <p class="kicker">Features</p>
       <h2 id="tour-title">From dusk to your last frame.</h2>
       <div class="tour">
-        <a class="tablet" id="preview" href="assets/balcony.webp" aria-label="Enlarge the selected app screenshot" target="_blank" rel="noopener">
-          <img id="shot" src="assets/balcony.webp" alt="Balcony controls for altitude and azimuth in Milano" width="1680" height="1229" loading="lazy">
+        <a class="tablet" id="preview" href="assets/observatories.webp" aria-label="Enlarge the selected app screenshot" target="_blank" rel="noopener">
+          <img id="shot" src="assets/observatories.webp" alt="The protected Milano location with East balcony and a tripod by the railing selected" width="1680" height="1229" loading="lazy">
           <span aria-hidden="true"><svg class="icon"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></svg></span>
         </a>
         <div class="steps">
-          <details open data-shot="balcony" data-alt="Balcony controls for altitude and azimuth in Milano">
+          <details open data-shot="observatories" data-alt="The protected Milano location with East balcony and a tripod by the railing selected">
+            <summary>Save your observing spots</summary>
+            <p>Add a location by GPS or by hand. Save each balcony and tripod position, with a separate view for every telescope and mount. Export a copy to take to another device.</p>
+          </details>
+          <details data-shot="balcony" data-alt="Balcony controls for altitude and azimuth in Milano">
             <summary>Map your balcony</summary>
             <p>Measure from your lens or trace an opening on a calibrated photo. See where the walls, railing and ceiling cut into your view.</p>
           </details>
@@ -147,10 +151,10 @@
       <h2 id="get-title">Get AstroScope.</h2>
       <p class="intro">The planner is free. On iPhone and iPad, you’ll need <strong>Pythonista 3.4</strong> or <strong>Juno 5</strong> separately. No additional Python packages are required.</p>
       <div class="actions">
-        <a class="pill" href="downloads/AstroScope-Balcony-1.4.1-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
-        <a class="text-link" href="downloads/AstroScope-Guide-1.4.1.pdf" target="_blank" rel="noopener">User guide (PDF) <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+        <a class="pill" href="downloads/AstroScope-Balcony-1.4.2-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
+        <a class="text-link" href="downloads/AstroScope-Guide-1.4.2.pdf" target="_blank" rel="noopener">User guide (PDF) <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
       </div>
-      <small>AstroScope Balcony 1.4.1 &nbsp;·&nbsp; ZIP, 10.4 MB &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.1-iOS.zip.sha256" download>SHA-256</a></small>
+      <small>AstroScope Balcony 1.4.2 &nbsp;·&nbsp; ZIP, 10.7 MB &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.2-iOS.zip.sha256" download>SHA-256</a></small>
       <div class="instructions">
         <h3>Getting started</h3>
         <p>Unzip the download in Files. Keep the entire <code>AstroScope_Balcony</code> folder together and let any cloud files finish downloading.</p>
@@ -164,12 +168,14 @@
         </details>
         <details>
           <summary>Plan your first night</summary>
-          <p>Start in <strong>Setup</strong>. Change the Milano and Vespera Passenger defaults to your site and equipment, then tap <strong>View updated night</strong>. In <strong>Balcony</strong>, measure your opening and tap <strong>Apply &amp; replan</strong>. Choose an object in <strong>Targets</strong> to see it on the map.</p>
+          <p>Open <strong>Setup → Observatories</strong>. Select a location or tap <strong>Add</strong>. Check the time zone, elevation and Bortle class. Choose a balcony and tripod position, then tap <strong>Use this position</strong>.</p>
+          <p>Choose your telescope and mount in <strong>Setup</strong> and tap <strong>View updated night</strong>. In <strong>Balcony → Opening</strong>, measure the view from the lens and tap <strong>Apply &amp; replan</strong>. Choose an object in <strong>Targets</strong> to see it on the map.</p>
           <p>AstroScope calculates a plan. Use your telescope’s own app for alignment, pointing and capture.</p>
         </details>
         <details>
           <summary>Update an existing installation</summary>
-          <p>Stop the old script and keep its folder as a backup. Extract the new version separately. Copy <code>observatory.json</code> and <code>astroscope-display.json</code>, if present, next to the new <code>config.json</code>. Reapply any custom sites using the same IDs to retain your history.</p>
+          <p>Stop the old script and keep its folder as a backup. Extract the new version separately. Copy <code>observatory.json</code> and <code>astroscope-display.json</code>, if present, next to the new <code>config.json</code>. Your original geometry and logs stay with the first tripod position.</p>
+          <p>If you added sites by hand in the old <code>config.json</code>, copy their entries with the original IDs into the new configuration. Edit and save each one in <strong>Observatories</strong> to include it in future backups.</p>
         </details>
       </div>
     </section>
@@ -178,7 +184,7 @@
     <div class="wrap">
       <span>AstroScope by Enrico Papalini</span>
       <div><a href="https://github.com/popoloni/astropy">GitHub <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
-      <a href="https://github.com/popoloni/astropy/tree/125de945d34bd0d7fc50925e7b026089b3533f0d">Source 1.4.1</a>
+      <a href="https://github.com/popoloni/astropy/tree/1c625b639fc1a67709ac2d7db34a30fda2df34a3">Source 1.4.2</a>
       <a href="#overview">Back to top ↑</a></div>
     </div>
   </footer>
