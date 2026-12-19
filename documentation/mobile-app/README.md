@@ -2,7 +2,7 @@
 
 **Run [mobile_app/main.py](../../mobile_app/main.py) from a complete, extracted project.** The current planner works in Pythonista 3.4 and Juno 5. It runs locally and shows six tabs. If you see a console report or a Kivy dashboard, check which file you launched.
 
-[Open the illustrated manual (PDF)](../guide/AstroScope_Guide.pdf) · [Quick start and controls](../../mobile_app/README.md)
+[AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) · [Open the illustrated manual (PDF)](../guide/AstroScope_Guide.pdf) · [Quick start and controls](../../mobile_app/README.md)
 
 ## Choose a task
 
@@ -10,6 +10,8 @@
 | --- | --- |
 | Start the app, change the default view or move my logbook | [Installation and setup](SETUP_GUIDE.md) |
 | Try a complete observing session | [One evening in Milano](../MOBILE_APP_SOLUTION.md) |
+| Add a location, balcony or tripod position | [Observatories, pages 56–61](../guide/AstroScope_Guide.pdf) |
+| Transfer a single location or back up my project | [Backups and upgrades](../CLEANUP_README.md) |
 | Measure walls, a railing or a ceiling | [Balcony setup](../BALCONY.md) |
 | Trace the opening from a wide image | [Photo calibration](../PHOTO.md) |
 | Choose a camera, mount and field | [Telescope selection](../SMART_SCOPE_SOLUTION.md) |

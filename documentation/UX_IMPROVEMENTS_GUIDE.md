@@ -16,7 +16,7 @@ The [app manual](guide/AstroScope_Guide.pdf) illustrates the controls. Open [mob
 ## If the screen looks wrong
 
 - **Yesterday's evening appears.** After midnight, the active session is usually labelled by the previous evening. Use **Setup → Auto** to release a fixed date.
-- **The view is different after changing telescope.** Check the mount and the camera field. Balcony measurements are separate for each combination of site, telescope and mount.
+- **The view is different after changing telescope.** Check the mount and the camera field. Balcony measurements are separate for each tripod position, telescope and mount. Choose the correct location, balcony and position in **Setup → Observatories**.
 - **A link does nothing.** Leave map full screen first. In Pythonista, hold the Wikipedia link and copy it to Safari if automatic opening fails.
 - **An update failed.** Keep the host running and retry the refresh. If a save was interrupted, check the log or profile before repeating it. See [launch and recovery](../mobile_app/README.md).
 

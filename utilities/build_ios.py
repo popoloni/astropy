@@ -14,7 +14,8 @@ def files():
     yield from ('config.json', 'scope_data.json', 'utilities/__init__.py', 'utilities/time_sim.py')
     for item in ('main.py', 'ios_app.py', 'preferences.py', 'wiki.js', '__init__.py', 'requirements.txt', 'README.md',
                  'planner.html', 'planner.js', 'field.js', 'sky.js', 'charts.js',
-                 'balcony.js', 'photo.js'):
+                 'balcony.js', 'photo.js', 'observatories.js', 'geolocation.js', 'geolocation.py',
+                 'tz.js', 'tz-LICENSE.txt'):
         yield 'mobile_app/' + item
     for name in ('BALCONY', 'IMAGING', 'INSTRUMENTS', 'PHOTO', 'EXPOSURE', 'GAIN_FILTER_SOURCES', 'MOON_SKY'):
         yield 'documentation/' + name + '.md'

@@ -2,11 +2,11 @@
 
 **[Read the illustrated app manual](guide/AstroScope_Guide.pdf)** · [iPhone and iPad guides](mobile-app/README.md) · [Run the scripts](user-guides/QUICK_START.md)
 
-For a first session, open **Setup**, select the observing site and instrument, then measure the clear area in **Balcony**. A target's centre can be visible while part of the frame is already behind a wall.
+Start with the [AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) or [visit the website](https://popoloni.github.io/astropy/). For a first session, choose a location, balcony and tripod position in **Setup → Observatories**, select your equipment and measure the clear area in **Balcony**. A target's centre can be visible while part of the frame is already behind a wall.
 
 ## Find a task in the manual
 
-Open the PDF's contents page or bookmarks to jump to a lesson.
+The 62-page manual contains 59 illustrated lessons. Use the contents on page 2 or the PDF bookmarks to jump to a task.
 
 | Pages | Task | Related guide |
 | --- | --- | --- |
@@ -18,7 +18,11 @@ Open the PDF's contents page or bookmarks to jump to a lesson.
 | 32–37 | Choose a schedule, keep a log and export a report | [Session planning](SESSION_PLANNING_GUIDE.md) |
 | 38–46 | Measure the opening, exclude obstructions and save the profile | [Balcony geometry](BALCONY.md) |
 | 47–52 | Register a photo using measured directions, stars or a plate solution | [Photo calibration](PHOTO.md) |
-| 53–56 | Check edges, refine a profile and recover a failed update | [Troubleshooting](../mobile_app/README.md) |
+| 53–55 | Check edges, refine a profile and recover a failed update | [Troubleshooting](../mobile_app/README.md) |
+| 56–57 | Add a location and check its time zone | [App setup](mobile-app/SETUP_GUIDE.md) |
+| 58–59 | Add a balcony and tripod position, then choose a setup | [Balcony guide](BALCONY.md) |
+| 60–61 | Export, import, duplicate and delete safely | [Data and backups](CLEANUP_README.md) |
+| 62 | Understand the verification checks | [Release checks](guide/README.md) |
 
 For a shorter walkthrough, try [the six tabs](../mobile_app/SOLUTION_DESCRIPTION.md). To run a text report on your device, see [Pythonista and Juno](user-guides/README_PYTHONISTA.md) and [the iOS launcher choices](usage/IOS_COMPATIBILITY_FIX.md).
 

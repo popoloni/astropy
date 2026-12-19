@@ -9,7 +9,7 @@ from pathlib import Path
 import secrets
 from threading import Thread, Event, Lock
 from config import session
-from mobile_app import preferences
+from mobile_app import geolocation, preferences
 from mobile_app.preferences import display_file, red_enabled, set_display
 from urllib.parse import parse_qs, urlsplit
 
@@ -25,7 +25,8 @@ from analysis import night_plan
 from astronomy.calibration import fit_profile, direction
 
 HERE = Path(__file__).resolve().parent
-SCRIPTS = ('planner.js', 'wiki.js', 'sky.js', 'photo.js', 'balcony.js', 'charts.js', 'field.js')
+SCRIPTS = ('planner.js', 'wiki.js', 'sky.js', 'photo.js', 'balcony.js', 'charts.js', 'field.js',
+           'observatories.js', 'tz.js', 'geolocation.js')
 # The CLI can keep its own defaults (including an EQ-capable telescope).
 # Also support an old config.json that predates the two iOS settings.
 _mobile = settings.CONFIG.get('ios', {})
@@ -43,6 +44,29 @@ OPTIONS = {
 
 def _clock(t):
     return utc_to_local(t).strftime('%H:%M %Z') if t is not None else None
+
+
+def _options():
+    current = session.directory_options(session.read_store())
+    return {**OPTIONS, **current, 'pythonista': _pythonista(),
+            'preferences': preferences.read(current['observatories'])['preferences']}
+
+
+def _json_object(pairs):
+    data = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError('Duplicate field in JSON. Check the original file.')
+        data[key] = value
+    return data
+
+
+def _reject_constant(_):
+    raise ValueError('Use finite numbers in JSON.')
+
+
+def _decode(data):
+    return json.loads(data, object_pairs_hook=_json_object, parse_constant=_reject_constant)
 
 
 def _payload(plan, catalog, revision, record):
@@ -106,6 +130,7 @@ def _payload(plan, catalog, revision, record):
         profile=settings.BALCONY.profile, revision=revision, hasPrevious='previous' in record,
         pythonista=_pythonista(), nativeLinks=_pythonista() or _juno(),
         siteId=settings.DEFAULT_LOCATION_ID, scopeId=settings.DEFAULT_SCOPE_ID,
+        position=settings.DEFAULT_LOCATION['position'], balcony=settings.DEFAULT_LOCATION['balcony'],
         aperture=settings.APERTURE, latitude=settings.LATITUDE, longitude=settings.LONGITUDE,
         bortle=settings.BORTLE_INDEX, elevation=settings.ELEVATION,
         startUTC=start.timestamp(), endUTC=end.timestamp(), mount=settings.IMAGING['mount'],
@@ -261,13 +286,12 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send((HERE.parent/'catalogs'/'constellations.json').read_bytes(), mime='application/json')
             elif path.path == base + 'position':
                 params = {k:v[-1] for k,v in parse_qs(path.query,max_num_fields=12).items()}
-                with _selection(params):
+                with _selection(params, active=True):
                     t = datetime.fromtimestamp(number(params['time'],-2208988800,7258118400,'Time'), timezone.utc)
                     alt,az = direction(params['ra'],params['dec'],t)
                     self._send(dict(alt=alt,az=az))
             elif path.path == base + 'options':
-                self._send(dict(OPTIONS, preferences=preferences.read()['preferences'],
-                                exposure=session.exposure.preferences(session.read_store(), SITES, SCOPES)))
+                self._send(_options())
             elif path.path == base + 'plan':
                 query = parse_qs(path.query, max_num_fields=12)
                 params = {key: vals[-1] for key, vals in query.items()}
@@ -291,15 +315,23 @@ class _Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            actions = ('edit', 'display', 'preferences', 'wikipedia', 'fit', 'photo')
+            actions = ('edit', 'display', 'preferences', 'wikipedia', 'fit', 'photo',
+                       'observatories', 'geolocation')
             if self.path not in (self.server.base + action for action in actions):
                 return self._send({'error':'Unknown action.'},404)
             length = int(self.headers.get('Content-Length',0))
-            if not 0 < length <= 512000 or self.headers.get_content_type() != 'application/json':
-                return self._send({'error':'Expected a JSON request smaller than 500 KB.'},400)
-            body = json.loads(self.rfile.read(length))
+            limit = 16 * 1024 * 1024 if self.path.endswith('/observatories') else 512000
+            if not 0 < length <= limit or self.headers.get_content_type() != 'application/json':
+                return self._send({'error':f'Expected a JSON request up to {limit//1024} KiB.'},400)
+            body = _decode(self.rfile.read(length))
             if not isinstance(body,dict):
                 raise ValueError('Expected an object.')
+            if self.path.endswith('/geolocation'):
+                return self._send(geolocation.current_position() if _pythonista() else {'native': False})
+            if self.path.endswith('/observatories'):
+                if body.get('action') == 'import' and isinstance(body.get('profile'), str):
+                    body['profile'] = _decode(body['profile'])
+                return self._send(session.manage_observatory(body))
             if self.path.endswith('/display'):
                 set_display(body.get('red'))
                 return self._send({'red': body['red']})
@@ -323,7 +355,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(update_setup(params,body))
         except (BrokenPipeError, ConnectionResetError):
             pass
-        except (ValueError, KeyError, TypeError, OverflowError, IndexError, AttributeError) as e:
+        except (ValueError, KeyError, TypeError, OverflowError, IndexError, AttributeError, RecursionError) as e:
             self._send({'error':str(e)},400)
         except OSError:
             self._send({'error':'Unable to save. Keep the entire project in a writable folder.'},500)
@@ -357,7 +389,7 @@ def run():
             worker.start()
             try:
                 view = ui.WebView()
-                view.name = 'AstroScope 1.4.1'
+                view.name = 'AstroScope 1.4.2'
                 view.background_color = '#000000'
                 view.load_url(server.url)
                 # Keep the host close button and avoid the bright title strip.

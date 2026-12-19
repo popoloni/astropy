@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 from threading import RLock
 
-from config import settings, exposure
+from config import settings, exposure, observatories
 from models import Observer
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,15 +48,60 @@ def write_store(state):
             tmp.unlink()
 
 
-def setup_key(params):
+def site_directory(state=None):
+    """Resolve configuration and user changes without mutating config.json."""
+    return observatories.directory(read_store() if state is None else state, SITES)
+
+
+def directory_options(state):
+    sites = site_directory(state)
+    return dict(observatories=sites, locations={k: v['name'] for k, v in sites.items()},
+                exposure=exposure.preferences(state, sites, SCOPES), revision=state['revision'])
+
+
+def manage_observatory(body):
+    """One revision covers site metadata and every associated rig and log."""
+    with LOCK:
+        state = read_store()
+        if type(body.get('revision')) is not int or body['revision'] != state['revision']:
+            raise ValueError('Observatories changed in another view. Reopen the manager to refresh.')
+        if body.get('action') == 'export':
+            return dict(profile=observatories.export_site(state, SITES, SCOPES, body['location']))
+        selected = observatories.mutate(state, SITES, SCOPES, body)
+        # Validate the resulting choices before committing the change to disk.
+        result = directory_options(state)
+        site = result['observatories'][selected['location']]
+        observatories.position_id(site, selected['position'])
+        write_store(state)
+        result['revision'] = result['exposure']['revision'] = state['revision']
+        return {**result, **selected}
+
+
+def setup_key(params, sites=None):
+    if sites is None:
+        sites = site_directory()
     loc = params.get('location', DEFAULTS['location'])
     scope = params.get('scope', DEFAULT_SCOPE)
     mount = params.get('mount', 'altaz')
-    if loc not in SITES or scope not in SCOPES:
+    if loc not in sites or scope not in SCOPES:
         raise ValueError('Choose an available site and telescope.')
     if mount not in SCOPES[scope].get('mounts', ['altaz']):
         raise ValueError('This telescope does not support the selected mount.')
     return loc, scope, mount
+
+
+def _viewpoint(site, position):
+    """Make every chart, report and log header identify the same setup."""
+    for balcony in site['balconies']:
+        for spot in balcony['positions']:
+            if spot['id'] == position:
+                parts = [site['name']]
+                if len(site['balconies']) > 1 or balcony['name'] != 'Main balcony':
+                    parts.append(balcony['name'])
+                if len(balcony['positions']) > 1 or spot['name'] != 'Main position':
+                    parts.append(spot['name'])
+                return dict(site, name=' · '.join(parts), position=position, balcony=balcony['id'])
+    raise ValueError('Choose an available tripod position.')
 
 
 def number(value, lower, upper, label):
@@ -102,19 +147,21 @@ def update_setup(params, change):
         state = read_store()
         if change.get('revision') != state['revision']:
             raise ValueError('This setup changed in another view. Reload before saving.')
-        loc, scope, mount = setup_key(params)
+        sites = site_directory(state)
+        loc, scope, mount = setup_key(params, sites)
+        position = observatories.position_id(sites[loc], params.get('position'))
         inst = SCOPES[scope]
-        key = '/'.join((loc, scope, mount))
+        key = observatories.record_key(loc, scope, mount, position)
         record = state['setups'].setdefault(key, {})
         operation = change['action']
         if operation == 'exposure':
-            exposure.apply_preferences(state, SITES, SCOPES, change)
+            exposure.apply_preferences(state, sites, SCOPES, change)
         elif operation == 'profile':
             profile = change['profile']
             if not isinstance(profile, dict):
                 raise ValueError('Expected a profile object.')
             previous = record.get('profile', {'mode':'rect','margin':0.5})
-            record['profile'] = Balcony(profile, SITES[loc], inst, mount).profile
+            record['profile'] = Balcony(profile, sites[loc], inst, mount).profile
             record['previous'] = previous
         elif operation == 'restore':
             if 'previous' not in record:
@@ -131,7 +178,7 @@ def update_setup(params, change):
                 raise ValueError('Select a target.')
             record.setdefault('priorities', {})[name] = int(number(change['priority'], 1, 5, 'Priority'))
             seconds = number(change.get('seconds', 0), 0, 86400, 'Accepted integration')
-            filt = exposure.resolve(state, loc, SITES[loc], scope)['filter']
+            filt = exposure.resolve(state, loc, sites[loc], scope)['filter']
             if 'surface' in change:
                 surfaces = record.setdefault('surfaces', {})
                 if change['surface'] is None:
@@ -157,7 +204,7 @@ def update_setup(params, change):
             raise ValueError('Unrecognized setup change.')
         write_store(state)
         if operation == 'exposure':
-            return exposure.preferences(state, SITES, SCOPES)
+            return exposure.preferences(state, sites, SCOPES)
         return {'revision': state['revision']}
 
 
@@ -168,18 +215,20 @@ def selection(params, *, active=False):
     active=False is reserved for the original centre-only reference comparisons.
     """
     from astronomy.celestial import TWILIGHT_ALTITUDES
-    loc, scope, mount = setup_key(params)
-    site, inst = SITES[loc], SCOPES[scope]
     twilight = params.get('twilight', DEFAULTS['twilight'])
     if twilight not in TWILIGHT_ALTITUDES:
         raise ValueError('Choose a configured twilight.')
     threshold = number(params.get('threshold', DEFAULTS['threshold']), 0, 24, 'Minimum hours')
-    lat, lon, elev = site['latitude'], site['longitude'], site.get('elevation', 0)
-    width, height = inst['native_fov_deg']
-    mw, mh = inst['mosaic_fov_deg']
     with LOCK:
         state = read_store() if active else {'revision': 0, 'setups': {}}
-        record = state['setups'].get('/'.join((loc,scope,mount)), {})
+        sites = site_directory(state)
+        loc, scope, mount = setup_key(params, sites)
+        position = observatories.position_id(sites[loc], params.get('position'))
+        site, inst = _viewpoint(sites[loc], position), SCOPES[scope]
+        lat, lon, elev = site['latitude'], site['longitude'], site.get('elevation', 0)
+        width, height = inst['native_fov_deg']
+        mw, mh = inst['mosaic_fov_deg']
+        record = state['setups'].get(observatories.record_key(loc, scope, mount, position), {})
         balcony = imaging = None
         enabled = True
         if active:

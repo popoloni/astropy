@@ -1,28 +1,35 @@
-# AstroScope
+# AstroScope 1.4.2
 
 Plan a night of deep-sky photography from your balcony. AstroScope checks when the **whole camera frame** clears your walls, railing and ceiling, estimates how much exposure you need and proposes a sequence of targets. The telescope's own controller handles pointing and capture.
 
-**[Open the illustrated app manual (PDF)](documentation/guide/AstroScope_Guide.pdf)** · [iPhone and iPad setup](mobile_app/README.md) · [Desktop quick start](documentation/user-guides/QUICK_START.md) · [All guides](documentation/README.md)
+**[AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)** · [Website](https://popoloni.github.io/astropy/) · [Illustrated app manual (PDF)](documentation/guide/AstroScope_Guide.pdf) · [iPhone and iPad setup](mobile_app/README.md) · [Desktop quick start](documentation/user-guides/QUICK_START.md) · [All guides](documentation/README.md)
 
 ## Start on iPhone or iPad
 
-1. Download the [project ZIP](https://github.com/popoloni/astropy/archive/refs/heads/main.zip) and extract it into a writable folder. Keep the entire folder together. If you use iCloud, wait for the files to download.
+1. Download the [AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) and extract it into a writable folder. Keep the entire folder together. If you use iCloud, wait for the files to download.
 2. In **Pythonista 3.4**, run [mobile_app/main.py](mobile_app/main.py). In **Juno 5**, open the project folder, set the same file as the script target, run it and open **Output → Browser**. No package installation is needed on iOS.
 3. On first launch, **Sky** shows the current observing night for **Milano · Vespera Passenger · Alt/Az** with no target selected. Tap the active tab to get back to **Setup**. The app remembers your last working choices.
-4. Choose your actual equipment and tap **View updated night**. In **Balcony**, [measure the opening](documentation/BALCONY.md) from the camera lens. The supplied limits are examples. Check the first and last exposures at each obstruction.
+4. In **Setup → Observatories**, choose or add your location, balcony and tripod position. Tap **Use this position**, choose your telescope and mount, then tap **View updated night**. In **Balcony**, [measure the opening](documentation/BALCONY.md) from the camera lens. The supplied limits are examples. Check the first and last exposures at each obstruction.
 5. In **Targets**, tap a row to select it in **Sky** and **Charts**. Compare the longest clear interval with the exposure estimate. Use **Plan → Tonight** to check for conflicts before programming your telescope.
 
 Leave the script running. **Full screen** expands the map within the host window. If Pythonista cannot open Wikipedia, hold the link, copy it and paste it into Safari. See [upgrading, data transfer and troubleshooting](mobile_app/README.md).
 
+## One address, several views
+
+Add a **Location** for a new address. At the site use **Use current location** or enter decimal coordinates. Verify the elevation, suggested time zone and Bortle class. For a second opening at the same address, add a **Balcony**. If you move the tripod between two marks on one balcony, add a **Tripod position**. Each position keeps separate openings and observing records for each telescope and mount.
+
+**Duplicate** copies openings and imaging settings. Accepted exposures and edge checks stay with the original. **Milano, Lozio and Cavriglia** are protected against deletion. See [the illustrated steps on pages 56–61](documentation/guide/AstroScope_Guide.pdf).
+
 ## Start on a computer
 
-Use Python 3.10 or later and run commands from the folder containing `config.json`. To reproduce the manual's example, use the local **evening** of 17 December 2026. A report runs with the standard library when the system has time-zone data for the site.
+Download the [full source](https://github.com/popoloni/astropy/archive/refs/heads/main.zip) for the scripts. Use Python 3.10 or later and run commands from the folder containing `config.json`. To reproduce the manual's example, use the local **evening** of 17 December 2026. A report runs with the standard library when the system has time-zone data for the site.
 
 ```sh
-python3 astromultinightplanner.py --report-only --date 2026-12-17 --location milano --scope vespera_passenger --mount altaz
+python3 astromultinightplanner.py --list-observatories
+python3 astromultinightplanner.py --report-only --date 2026-12-17 --location milano --position main --scope vespera_passenger --mount altaz
 ```
 
-With the supplied settings, the civil twilight window is **17:14 CET to 07:24 CET** the following morning. Omit `--date` for the current or next observing night. The source checkout defaults to **Cavriglia · DWARF Mini · Alt/Az** on the command line. Supply location, telescope and mount explicitly to match the app.
+With the supplied settings, the civil twilight window is **17:14 CET to 07:24 CET** the following morning. Omit `--date` for the current or next observing night. The source checkout defaults to **Cavriglia · DWARF Mini · Alt/Az** on the command line. For the same setup as the app, use the same `observatory.json` and copy the `--location` and `--position` pair from the listing. Omit `--position` to use the first position on the first balcony. All three planners accept these options. Match the scope and mount as well.
 
 | What you want to do | Command |
 | --- | --- |
@@ -45,7 +52,9 @@ Use `--help` on any planner to see its options. The desktop [Astropy library](ht
 
 ## Keep your observations
 
-Back up **observatory.json** in the project root. It holds balcony profiles, exposure settings and accepted integration time. Copy it beside `config.json` in a new installation. Preserve any custom site definitions under their original IDs. Copy **astroscope-display.json** only if you want to restore the previous app view and setup. Separate installations maintain separate files.
+Back up **observatory.json** in the project root. It holds the locations you added, balconies, positions, exposure settings and accepted integration time. Copy it beside `config.json` in a new installation. Your 1.4.1 measurements and logs remain under **Main balcony → Main position**. Preserve manually configured locations and instruments under their original IDs. Copy **astroscope-display.json** only if you want to restore the previous app view and setup. Separate installations maintain separate files.
+
+To transfer one location, use **Setup → Observatories → Export**. On the other device choose **Import → Import as new**. Existing locations stay unchanged. Keep exports private because they contain precise coordinates and observation history.
 
 ## Go further
 

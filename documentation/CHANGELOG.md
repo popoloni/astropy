@@ -1,8 +1,17 @@
 # AstroScope release history
 
+## AstroScope Balcony 1.4.2
+
+[AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) · [Website](https://popoloni.github.io/astropy/) · [Illustrated manual](guide/AstroScope_Guide.pdf)
+
+- **Setup → Observatories** manages locations, balconies and tripod positions. Use device coordinates or enter them manually, then check the time zone suggested by the offline map.
+- Each tripod position saves separate [openings](BALCONY.md), imaging settings and history for each telescope and mount. Upgrades retain the original records at **Main balcony → Main position**.
+- **Duplicate** starts a new setup without double-counting observations. **Export** and **Import as new** transfer a whole location, including its history. [Back up](CLEANUP_README.md) before deleting. Milano, Lozio, Cavriglia and configured defaults are protected.
+- The [three desktop planners](user-guides/QUICK_START.md) accept `--list-observatories` and `--position`. The [release checks](guide/README.md) cover protected locations, separate histories, imports, simulated GPS and time-zone selection. Manual pages 56–61 illustrate the new controls.
+
 ## Main branch review · 19 December 2026
 
-The app remains **1.4.1**. Existing users can keep their [observing history and preferences](CLEANUP_README.md).
+The review covered **1.4.1**. Existing users can keep their [observing history and preferences](CLEANUP_README.md).
 
 - The [illustrated app manual](guide/AstroScope_Guide.pdf) is included in the repository and portable package. The [documentation index](README.md) lists the manual pages for each task.
 - The [seasonal planner](user-guides/trajectory_analysis_quick_reference.md) now checks the same site, camera, opening and catalogue as the night planner. It selects Thursdays by calendar date, including week 53 where applicable. Moon illumination, clear intervals and mosaic counts come from the selected evening. Text output runs without plotting packages.

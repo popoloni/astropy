@@ -1,6 +1,6 @@
 # Choose a telescope for your balcony
 
-Start in **Setup** with the actual site, camera and mount. A change of mount can affect both the camera's position between the walls and the orientation of its field as it tracks. Tap **View updated night**, expand the Moon summary and check the sensor, mount and field before comparing targets.
+Start in **Setup** with the correct location, balcony, tripod position, camera and mount. A change of mount can affect both the camera's position between the walls and the orientation of its field as it tracks. Tap **View updated night**, expand the Moon summary and check the sensor, mount and field before comparing targets.
 
 [All nine instruments](INSTRUMENTS.md) · [Setup and controls](../mobile_app/README.md) · [App manual (PDF)](guide/AstroScope_Guide.pdf)
 

@@ -75,6 +75,8 @@ async function request(path,body,job){
       res=await fetch(path,{...init,signal:controller.signal});
       data=await res.json();
     }catch(error){
+      if(path==='geolocation')throw Error('Cannot reach the local planner. Enter coordinates manually.');
+      if(path==='observatories'&&body?.action==='export')throw Error('Export failed. Reopen Observatories and try again.');
       if(body)throw Error('Save could not be confirmed. Check the saved values before repeating it.');
       if(++failures>=3)throw Error('Cannot reach the local planner. Tap Try again. If it stays offline, stop and rerun main.py.');
       if(job&&job.token===seq)$('status').textContent='Reconnecting to the local planner…';
@@ -138,6 +140,55 @@ async function flushView(){
   }
   savingView=false;
 }
+function viewpoints(position,balconyId){
+  const balconies=options.observatories[$('location').value].balconies;
+  const balcony=balconies.find(b=>b.id===balconyId)||
+    balconies.find(b=>b.positions.some(p=>p.id===position))||balconies[0];
+  const populate=(id,list,value,standard)=>{
+    choices(id,list.map(item=>[item.id,item.name]),value);
+    $(id).parentElement.hidden=list.length===1 && list[0].name===standard;
+  };
+  populate('balconySelect',balconies,balcony.id,'Main balcony');
+  populate('position',balcony.positions,position,'Main position');
+}
+// Only the manager can change the directory. Re-read it on entry so a
+// second browser or an interrupted write cannot leave a stale revision.
+$('manageObservatories').onclick=async()=>{
+  if(posting)return;
+  if(draft){toast('Save or cancel the exposure edits before managing observatories.');return}
+  const site=$('location').value, position=$('position').value;
+  posting=true;invalidate();$('fields').disabled=$('edit').disabled=true;
+  $('status').textContent='Loading observatories…';
+  try{
+    options=await request('options');
+    Observatories.open(options.locations[site]?site:options.location,position);
+    $('status').hidden=$('settings').hidden=true;
+    $('edit').textContent='Back';
+    $('edit').setAttribute('aria-controls','observatories');
+  }catch(e){
+    $('status').textContent=e.message;
+    $('retry').hidden=false;
+    $('status').scrollIntoView({block:'nearest'});
+  }finally{posting=false;$('fields').disabled=$('edit').disabled=false}
+};
+async function manageObservatory(body){
+  const result=await request('observatories',{...body,revision:options.exposure.revision});
+  if(body.action!=='export'){
+    const {locations,observatories,exposure}=result;
+    Object.assign(options,{locations,observatories,exposure});
+  }
+  return result;
+}
+function finishObservatories(location,position){
+  $('observatories').hidden=true;
+  $('edit').setAttribute('aria-controls','settings');
+  choices('location',Object.entries(options.locations),location);
+  viewpoints(position);
+  exposureForm();
+  settings(true);
+  pane.scrollTop=0;
+  calculate();
+}
 function restoreSetup(saved){
   resume=saved;
   tab=saved.tab||'sky';fieldTab=saved.fieldTab||'editor';
@@ -149,6 +200,7 @@ function restoreSetup(saved){
   $('twilight').value=saved.twilight||options.twilight;
   $('threshold').value=saved.threshold??options.threshold;
   choices('location',Object.entries(options.locations),saved.location||options.location);
+  viewpoints(saved.position);
   choices('scope',Object.entries(options.scopes),saved.scope||options.scope);
   mounts(saved.mount);exposureForm();
 }
@@ -157,7 +209,7 @@ function restoreNight(){
   resume=null;
   if(!saved)return;
   // Do not reopen yesterday's filtered list or follow a stale mosaic.
-  if(saved.evening===plan.date&&saved.location===plan.siteId&&
+  if(saved.evening===plan.date&&saved.location===plan.siteId&&(saved.position||'main')===plan.position&&
      saved.scope===plan.scopeId&&saved.mount===plan.mount){
     selected=saved.selected||'';ledgerTarget=saved.ledgerTarget||'';
     $('query').value=saved.query||'';
@@ -174,7 +226,7 @@ document.addEventListener('click',async event=>{
 });
 
 function setupID(){
-  return {location:plan.siteId,scope:plan.scopeId,mount:plan.mount};
+  return {location:plan.siteId,position:plan.position,scope:plan.scopeId,mount:plan.mount};
 }
 function writePayload(values){
   return {...values,setup:setupID(),revision:plan.revision};
@@ -249,7 +301,7 @@ $('resetSensor').onclick=()=>{
   editExposure({target:$('resetSensor')});
 };
 async function applyExposure(){
-  const setup={location:$('location').value,scope:$('scope').value,mount:$('mount').value};
+  const setup={location:$('location').value,position:$('position').value,scope:$('scope').value,mount:$('mount').value};
   posting=true;invalidate();
   $('edit').disabled=$('fields').disabled=true;
   $('expStatus').textContent='Saving exposure settings…';
@@ -306,10 +358,10 @@ async function refresh(job){
     const data=await request('plan?'+job.key,null,job);
     if(job.token!==seq)return;
     const requested=new URLSearchParams(job.key);
-    if(data.siteId!==requested.get('location')||data.scopeId!==requested.get('scope')||
+    if(data.siteId!==requested.get('location')||data.position!==requested.get('position')||data.scopeId!==requested.get('scope')||
        data.mount!==requested.get('mount')||(requested.get('date')&&data.date!==requested.get('date')))
       throw Error('The returned night does not match the setup. Tap Try again.');
-    if(plan && (plan.date!==data.date || plan.siteId!==data.siteId ||
+    if(plan && (plan.date!==data.date || plan.siteId!==data.siteId || plan.position!==data.position ||
         plan.scopeId!==data.scopeId || plan.mount!==data.mount)){
       selected=ledgerTarget=$('query').value='';
       $('pathChoice').value='all';
@@ -352,7 +404,7 @@ function step(days){
   });
 }
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-$('edit').onclick=()=>guard(()=>{
+$('edit').onclick=()=>!$('observatories').hidden?Observatories.close():guard(()=>{
   const cancel=!!draft;
   if(cancel){draft=null;$('expStatus').hidden=true;exposureForm()}
   settings($('settings').hidden);pane.scrollTop=0;
@@ -361,12 +413,15 @@ $('edit').onclick=()=>guard(()=>{
 $('auto').onclick=()=>{$('date').value='';queue()};
 $('homeRig').onclick=()=>{
   $('location').value=options.location;
+  viewpoints();
   $('scope').value=options.scope;
   exposureForm();
   queue();
 };
 $('settings').onchange=e=>{
   if($('exposureControls').contains(e.target)){editExposure(e);return}
+  if(e.target.id==='location')viewpoints();
+  if(e.target.id==='balconySelect')viewpoints(null,e.target.value);
   if(e.target.id==='location'||e.target.id==='scope')exposureForm();
   queue();
 };

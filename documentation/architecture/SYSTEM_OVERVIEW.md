@@ -14,7 +14,7 @@ Start with the [app manual](../guide/AstroScope_Guide.pdf) for a tour or the [de
 
 ## Follow a calculation
 
-1. **Select the setup.** [Session selection](../../config/session.py) combines the location in [config.json](../../config.json), the telescope in [scope_data.json](../../scope_data.json), the mount and the saved profile. A lock keeps simultaneous requests from mixing observer or instrument settings. Leaving the selection restores the previous context.
+1. **Select the setup.** [Session selection](../../config/session.py) uses [the observatory directory](../../config/observatories.py) to combine the locations in [config.json](../../config.json) with local changes, balconies and positions. The chosen tripod position identifies the opening and history for the telescope in [scope_data.json](../../scope_data.json) and the selected mount. A lock keeps simultaneous requests from mixing observer or instrument settings. Leaving the selection restores the previous context.
 2. **Resolve the evening.** [Time conversion](../../astronomy/time_utils.py) reads the site's IANA time zone. [Sun and Moon calculations](../../astronomy/celestial.py) set the evening and morning boundaries. The [night planner](../../analysis/night_plan.py) uses UTC for elapsed times and site time for displayed clocks. A skipped or repeated local hour can change the length of the night.
 3. **Check the field.** The [catalogues](../../catalogs/) supply positions, dimensions and brightness. [Visibility](../../astronomy/visibility.py) and [balcony geometry](../../astronomy/balcony.py) check the usable intervals for the selected field. [Mosaic grouping](../../analysis/mosaic_analysis.py) tests combined framing. A target can need several panels even if it is the only object in the field.
 4. **Estimate exposure.** [Camera and filter settings](../../config/exposure.py), [scattered moonlight](../../astronomy/moon_sky.py) and the [exposure calculation](../../astronomy/exposure.py) inform the [imaging plan](../../analysis/imaging.py). Read [the assumptions](../EXPOSURE.md) before relying on an estimate.
@@ -28,6 +28,6 @@ Start with the [app manual](../guide/AstroScope_Guide.pdf) for a tour or the [de
 
 ## When two results differ
 
-Check the **evening, site, telescope, mount, twilight and minimum visible time** first. A clean desktop checkout and a fresh mobile setup start with different equipment. Then match the balcony profile, multi-night and duplicate options, gain, filter, frame length, Bortle or SQM and logged time. Use [the comparison tests](../../tests/README.md) in a clean checkout before changing the calculations.
+Check the **evening, site, balcony, tripod position, telescope, mount, twilight and minimum visible time** first. A clean desktop checkout and a fresh mobile setup start with different equipment. Then match the balcony profile, multi-night and duplicate options, gain, filter, frame length, Bortle or SQM and logged time. Use [the comparison tests](../../tests/README.md) in a clean checkout before changing the calculations.
 
 The [iOS builder](../../utilities/build_ios.py) packages the shared Python code, web interface, catalogues and reading material. Desktop plotting and the independent Astropy checks stay in the full development environment.

@@ -2,7 +2,7 @@
 
 ## First run
 
-1. Open **Setup**. Choose the observing site and set the Bortle class. If you have a clear, moonless zenith measurement in mag/arcsec², type it in **Moonless SQM**. It overrides the Bortle approximation for exposure. Clear the box to use Bortle again. A reading taken with the Moon up would count some scattered light twice.
+1. Open **Setup**. Choose the location, balcony and tripod position, then set the Bortle class. If you have a clear, moonless zenith measurement in mag/arcsec², type it in **Moonless SQM**. It overrides the Bortle approximation for exposure. Clear the box to use Bortle again. A reading taken with the Moon up would count some scattered light twice.
 2. Select the camera, mount and actual **Filter**. Leave **Gain** blank to use the device default. Enter a manual gain only if the controller allows it. **SNR and calibration** lets you change the signal-to-noise goal, spectrum and detector assumptions. Tap **View updated night** to save. **Cancel** discards the exposure edits.
 3. In **Plan → Imaging** choose the seconds per light frame and changeover allowance on your actual rig. The initial planning frame is 10 seconds. Check the [mount limits](INSTRUMENTS.md) and what the firmware actually offers. The camera app controls the telescope.
 4. Open an object in **Targets → Exposure and panels**. Check any crop warning, total frames, frames per panel, Moon factor and the source of the brightness estimate. **Best individual block** considers that target in isolation. **Plan → Tonight** fits it among competing targets.
@@ -12,13 +12,13 @@
 
 | Saved with | Values |
 | --- | --- |
-| Observatory ID | Bortle 1–9 and optional moonless zenith brightness |
+| Location, shared by all its balconies and positions | Bortle 1–9 and optional moonless zenith brightness |
 | Telescope ID across sites and mounts | Filter, manual gain or default, measured read noise at this gain, dark current and efficiency |
 | All setups | Target SNR over 3 × 3 pixels and spectrum selection |
-| Site, telescope and mount | Balcony profile, frame seconds, overhead, weights, feature brightness, priorities and logbook |
+| Tripod position at that location, telescope and mount | Balcony profile, frame seconds, overhead, weights, feature brightness, priorities and logbook |
 | Target within this setup and filter | Accepted seconds through the chosen evening. Pre-1.3 entries count under Astro or broadband. |
 
-A change of gain clears the measured read noise. Filter changes preserve the history. Entries are never automatically credited across different filters. If you previously logged filtered exposures, the old files have no filter metadata. Back up the file before correcting these entries manually. Exposure preferences are added to the existing version-1 observatory.json store. The desktop multi-night planner reads the same file with the same IDs.
+A change of gain clears the measured read noise. Filter changes preserve the history. Entries are never automatically credited across different filters. If you previously logged filtered exposures, the old files have no filter metadata. Back up the file before correcting these entries manually. Exposure preferences are added to the existing version-1 `observatory.json` store. The desktop planners read the same file. Use `--list-observatories` to find matching location and position IDs.
 
 ## What the numbers mean
 

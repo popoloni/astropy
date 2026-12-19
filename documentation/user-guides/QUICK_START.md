@@ -14,7 +14,19 @@ For a standard-library check, use `python3 -S` in place of `python3`.
 
 The report covers one dusk-to-dawn session, including projects you can continue on another night. In the early hours it can still be the previous evening’s session. To plan a particular night, add `--date YYYY-MM-DD` with the date of **local dusk**.
 
-The repository’s desktop defaults are Cavriglia and DWARF Mini in Alt/Az. The app starts at Milano with Vespera Passenger. Use the same site, telescope and mount when comparing results. To reproduce a saved balcony profile and exposure settings, copy the app’s `observatory.json` beside `config.json` after backing up any existing file. The copies are independent.
+The repository’s desktop defaults are Cavriglia and DWARF Mini in Alt/Az. The app starts at Milano with Vespera Passenger. Use the same location, balcony, tripod position, telescope and mount when comparing results. To reproduce a saved balcony profile and exposure settings, copy the app’s `observatory.json` beside `config.json` after backing up any existing file. The copies are independent.
+
+## Find a saved tripod position
+
+Run the following command from the installation containing your observing data.
+
+```sh
+python3 astromultinightplanner.py --list-observatories
+```
+
+Each line under a location gives the balcony name, position name and a pair of arguments. Copy the pair into any night, multi-night or seasonal command. For example, `--location milano --position main` uses Milano's original position. A position ID identifies its balcony within a location. Omitting `--position` uses the first position of the first balcony there. If a position was deleted, list the choices again.
+
+To add a location or position from a desktop browser, run `python3 mobile_app/main.py`, open **Setup → Observatories** and follow the [app instructions](../../mobile_app/README.md). Stop the app before copying data files. An individual location export belongs in **Observatories → Import**, separate from the complete `observatory.json` store.
 
 ## Try a known night
 
