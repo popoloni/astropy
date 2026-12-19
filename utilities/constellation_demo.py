@@ -6,15 +6,22 @@ This script demonstrates how to use the ConstellationVisualizer class
 and provides examples for popular constellations.
 """
 
-from constellation_visualizer import ConstellationVisualizer
-import matplotlib.pyplot as plt
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from utilities.constellation_visualizer import (
+    ConstellationPlotter, list_available_constellations, visualize_constellation,
+)
 
 
 def demo_popular_constellations():
     """Demo some popular constellations with interesting features"""
     
     # Create visualizer
-    visualizer = ConstellationVisualizer()
+    visualizer = ConstellationPlotter()
     
     # Popular constellations to demo
     demo_constellations = [
@@ -58,16 +65,16 @@ def demo_popular_constellations():
             print()
     
     print("To visualize any constellation, run:")
-    print("python constellation_visualizer.py <constellation_id>")
+    print("python3 utilities/constellation_visualizer.py <constellation_id>")
     print("\nExamples:")
     for const_id, description in demo_constellations[:3]:
-        print(f"python constellation_visualizer.py {const_id}")
+        print(f"python3 utilities/constellation_visualizer.py {const_id}")
 
 
 def show_object_types():
     """Show statistics about different types of objects"""
     
-    visualizer = ConstellationVisualizer()
+    visualizer = ConstellationPlotter()
     
     # Count object types
     object_types = {}
@@ -104,8 +111,8 @@ def show_object_types():
 def interactive_mode():
     """Interactive mode to explore constellations"""
     
-    visualizer = ConstellationVisualizer()
-    available = visualizer.list_available_constellations()
+    available = list_available_constellations()
+    by_id = {key.casefold(): key for key in available}
     
     print("=== Interactive Constellation Explorer ===\n")
     print("Available constellations:")
@@ -122,13 +129,14 @@ def interactive_mode():
             if constellation_id.lower() in ['quit', 'q', 'exit']:
                 break
             
-            if constellation_id in available:
+            if constellation_id.casefold() in by_id:
+                constellation_id = by_id[constellation_id.casefold()]
                 print(f"\nVisualizing {constellation_id}...")
-                visualizer.plot_constellation(constellation_id, use_dso_colors=True, show_ellipses=True)
+                visualize_constellation(constellation_id, use_dso_colors=True, show_ellipses=True)
             else:
                 print(f"Constellation '{constellation_id}' not found. Please try again.")
                 
-        except KeyboardInterrupt:
+        except (KeyboardInterrupt, EOFError):
             print("\nExiting...")
             break
         except Exception as e:
@@ -136,8 +144,6 @@ def interactive_mode():
 
 
 if __name__ == "__main__":
-    import sys
-    
     if len(sys.argv) > 1:
         if sys.argv[1] == "stats":
             show_object_types()
@@ -146,4 +152,4 @@ if __name__ == "__main__":
         else:
             demo_popular_constellations()
     else:
-        demo_popular_constellations() 
+        demo_popular_constellations()

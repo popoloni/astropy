@@ -1,100 +1,18 @@
-# Trajectory Plotting Improvements Summary
+# Troubleshooting a night chart
 
-## Overview
-This document summarizes the major trajectory plotting enhancements implemented in the AstroPy Observation Planner.
+The earlier plotting work reduced label collisions and simplified the four-quarter view. The current [night chart](../../plots/night.py) uses the same target colours across several panels and splits long target lists into pages.
 
-## Key Improvements Made
+| What you see | What to check |
+| --- | --- |
+| A report appears without a window | Remove `--report-only`, check for eligible targets and use a graphical Matplotlib environment. A headless backend can render without showing a window. |
+| A target name seems missing | Check the labels beside the time bars and the other pages. A group can replace its members in the list. |
+| A path breaks near north | Azimuth wraps from 360° to 0°. Compare the continuous altitude curve and [azimuth convention](../coordinate-system-fixes/AZIMUTH_CALCULATION_FIX_SUMMARY.md). |
+| The path is inside the opening but faint | The opening shows the raw limits. Check field corners, mount orientation, exclusions and the safety buffer. |
+| The four panels span unexpected clock readings | Each panel covers one quarter of elapsed time. Check local time-zone changes and the actual dusk and dawn. |
+| A clear window has no solid bar | Compare the available block with other bookings, setup time and the remaining integration. |
 
-### 1. **Enhanced Label Positioning System** ✅
-- **Smart Collision Detection**: Comprehensive algorithm prevents overlaps between object labels and hourly time markers
-- **Fallback Positioning**: Multiple fallback strategies ensure every trajectory gets a label
-- **Trajectory-Aware Placement**: Labels positioned on straighter trajectory segments for better readability
-- **Configurable Margins**: Adjustable minimum distances (8° for hour markers, 6° for other labels)
+For the desktop example and legend, see [Reading a night chart](TRAJECTORY_IMPROVEMENTS.md). Regression examples are in the [night chart](../../tests/test_night_chart.py) and [wrap-around](../../tests/test_azimuth_wrap_plots.py) tests.
 
-### 2. **Improved Label Transparency** ✅
-- **Reduced Background Opacity**: Changed from α=0.8-0.9 to α=0.4 for better transparency
-- **Trajectory Visibility**: Labels no longer hide the trajectory lines underneath
-- **Consistent Styling**: Uniform transparency across all plotting modes
+---
 
-### 3. **4-Quarter Trajectory Plot Cleanup** ✅
-- **Removed Messy Legends**: Replaced individual subplot legends with a clean text summary
-- **Simplified Layout**: Cleaner visualization with fewer overlapping trajectories
-- **Time Indicators**: Each quarter shows its time range and object count
-- **Better Organization**: Split night into manageable visual segments
-
-### 4. **Enhanced Object Labeling** ✅
-- **Intelligent Abbreviation**: Smart extraction of catalog designations (M31, NGC 6888, etc.)
-- **Multi-Catalog Support**: Handles Messier, NGC, IC, Sharpless, and other catalog formats
-- **Directional Offsets**: Labels positioned based on trajectory direction to avoid line overlap
-
-### 5. **Code Cleanup** ✅
-- **Removed Enhanced Version**: Eliminated the problematic "enhanced" plotting mode that had visual issues
-- **Streamlined Options**: Now only two clean plotting modes: standard and quarters
-- **Fixed Function Calls**: Corrected broken variable references and function parameters
-- **Improved Error Handling**: Better handling of edge cases and missing data
-
-## Technical Implementation
-
-### Label Positioning Algorithm
-```
-1. Primary Strategy: Find optimal positions avoiding all conflicts with 8° margins around hour markers
-2. Fallback Strategy: Use reduced margins (4°) if no optimal position found  
-3. Final Fallback: Use trajectory midpoint to ensure every object gets labeled
-```
-
-### Visual Improvements
-- **Smart Trajectory Selection**: Prefers straighter segments for label placement
-- **Z-Order Management**: Proper layering with labels above trajectories (z=15)
-- **Offset Calculation**: Direction-aware label offsets based on trajectory slope
-
-## Available Plotting Modes
-
-### 1. Standard Single Plot (Default)
-```bash
-python astronightplanner.py
-```
-- Complete night overview with all visible objects
-- Intelligent label positioning to minimize overlaps
-- Color-coded trajectories with comprehensive legend
-- Moon trajectory and interference highlighting
-
-### 2. 4-Quarter Trajectory Plots
-```bash
-python astronightplanner.py --quarters
-```
-- Night split into 4 time periods for reduced clutter
-- Each quarter shows objects visible during that period
-- Cleaner visualization with fewer overlapping trajectories
-- Simple text summary instead of complex legends
-
-## Results
-
-**Before**:
-- ❌ Missing labels on many trajectories
-- ❌ Labels overlapping with hour markers and each other
-- ❌ Opaque label backgrounds hiding trajectory lines
-- ❌ Messy legends in 4-quarter plots
-- ❌ Broken enhanced mode with visual issues
-- ❌ Poor visual clarity in crowded plots
-
-**After**:
-- ✅ Every trajectory has a clear, readable label
-- ✅ Smart positioning avoids all types of overlaps
-- ✅ Transparent labels (α=0.4) show trajectories underneath
-- ✅ Clean 4-quarter plots with simple text summaries
-- ✅ Only two well-functioning plotting modes
-- ✅ Professional-quality astronomical charts
-
-## Files Modified
-- `astronightplanner.py` - Main application with improved plotting functions
-- `README.md` - Updated documentation with new features
-- `TRAJECTORY_IMPROVEMENTS.md` - Detailed technical documentation
-
-## Functions Enhanced
-- `find_optimal_label_position()` - New comprehensive label positioning algorithm
-- `plot_object_trajectory()` - Enhanced with better label handling
-- `plot_quarterly_trajectories()` - Cleaned up legend system
-- `plot_object_trajectory_no_legend()` - Fixed broken function calls
-- Command-line argument parser - Added `--quarters` option
-
-The trajectory plotting system now provides professional-quality visualizations suitable for both casual stargazers and serious astrophotographers. 
+[Legacy scripts](../usage/LEGACY_SCRIPTS.md) · [Documentation](../README.md) · [Quick start](../user-guides/QUICK_START.md) · [Original archive entry](https://github.com/popoloni/astropy/blob/15e7fe2d21896a1e5d332936d7b92191c4af769a/documentation/usage/TRAJECTORY_IMPROVEMENTS_SUMMARY.md)

@@ -1,402 +1,53 @@
-# 📱 iOS Pythonista Setup Guide
-
-**Step-by-step guide for setting up astronomical observation planning on iOS devices using Pythonista**
-
-> **✅ Current Mobile Solution**: This guide covers the iOS Pythonista implementation - the current working mobile solution. Wrapper scripts eliminate the need to type command-line parameters, making mobile usage practical and efficient.
-> 
-> **🧪 Note**: A separate experimental native mobile app is in development but not covered in this guide.
-
----
-
-## 📋 **Prerequisites**
-
-### **iOS Device Requirements**
-- iOS 12.0 or later
-- At least 2GB available storage
-- Stable internet connection for setup
-- Pythonista 3 app (paid app from App Store)
-
-### **Knowledge Requirements**
-- Basic familiarity with Python
-- Understanding of file management on iOS
-- Basic astronomy knowledge helpful but not required
-
----
-
-## 🚀 **Quick Start Guide**
-
-### **Step 1: Install Pythonista**
-1. Open App Store on your iOS device
-2. Search for "Pythonista 3"
-3. Purchase and install the app (~$10 USD)
-4. Launch Pythonista to verify installation
-
-### **Step 2: Get the Project Files**
-Choose one of these methods:
-
-#### **Method A: Direct Download (Recommended)**
-```python
-# In Pythonista console
-import requests
-import zipfile
-import os
-
-# Download project (replace with actual download URL)
-# Note: You'll need to get files from your desktop first
-```
-
-#### **Method B: Cloud Storage**
-1. Upload project files to iCloud Drive, Dropbox, or Google Drive
-2. Use Pythonista's file import feature
-3. Navigate to Files app and import to Pythonista
-
-#### **Method C: Manual Transfer**
-1. Use iTunes file sharing (if available)
-2. Transfer files via AirDrop from Mac
-3. Use Pythonista's built-in file transfer features
-
-### **Step 3: Install Dependencies**
-```python
-# In Pythonista console
-import pip
-
-# Install required packages
-pip.main(['install', 'numpy'])
-pip.main(['install', 'matplotlib'])  
-pip.main(['install', 'pytz'])
-
-# Verify installations
-import numpy
-import matplotlib
-import pytz
-print("✅ All dependencies installed successfully!")
-```
-
-### **Step 4: Test Basic Functionality**
-```python
-# Test simple wrapper script
-exec(open('wrappers/run_report_only.py').read())
-```
-
----
-
-## 🔧 **Detailed Setup Instructions**
-
-### **File Structure Setup**
-Ensure your Pythonista directory has this structure:
-```
-Pythonista/
-├── astropy/
-│   ├── astronightplanner.py
-│   ├── config/
-│   │   └── settings.py
-│   ├── astronomy/
-│   ├── analysis/
-│   ├── catalogs/
-│   ├── models/
-│   ├── utilities/
-│   ├── visualization/
-│   └── wrappers/
-│       ├── run_report_only.py
-│       ├── run_max_objects.py
-│       └── ... (other wrapper scripts)
-```
-
-### **Configuration Setup**
-1. **Create config.json**:
-```json
-{
-  "locations": {
-    "mobile_location": {
-      "name": "My Location",
-      "latitude": 40.7128,
-      "longitude": -74.0060,
-      "timezone": "America/New_York",
-      "min_altitude": 20,
-      "max_altitude": 80,
-      "default": true
-    }
-  },
-  "imaging": {
-    "scope": {
-      "name": "Mobile Setup",
-      "fov_width": 2.4,
-      "fov_height": 1.8,
-      "single_exposure": 10,
-      "min_snr": 20
-    }
-  }
-}
-```
-
-2. **Update location coordinates**:
-   - Use GPS coordinates for your observing location
-   - Set appropriate timezone
-   - Adjust altitude limits based on your horizon
-
-### **Dependency Management**
-```python
-# Check what's available
-def check_dependencies():
-    deps = ['numpy', 'matplotlib', 'pytz', 'json', 'datetime', 'os', 'sys']
-    available = []
-    missing = []
-    
-    for dep in deps:
-        try:
-            __import__(dep)
-            available.append(dep)
-        except ImportError:
-            missing.append(dep)
-    
-    print(f"✅ Available: {available}")
-    print(f"❌ Missing: {missing}")
-    return missing
-
-# Install missing dependencies
-missing = check_dependencies()
-if missing:
-    import pip
-    for dep in missing:
-        if dep in ['numpy', 'matplotlib', 'pytz']:
-            pip.main(['install', dep])
-```
-
----
-
-## 📱 **Usage Examples**
-
-### **Basic Report Generation**
-```python
-# Change to project directory
-import os
-os.chdir('astropy')
-
-# Run basic report
-exec(open('wrappers/run_report_only.py').read())
-```
-
-### **Scheduling Strategies**
-```python
-# Maximum objects strategy
-exec(open('wrappers/run_max_objects.py').read())
-
-# Optimal SNR strategy  
-exec(open('wrappers/run_optimal_snr.py').read())
-
-# Longest duration strategy
-exec(open('wrappers/run_longest_duration.py').read())
-```
-
-### **Advanced Features**
-```python
-# Mosaic analysis (may be slow on mobile)
-exec(open('wrappers/run_mosaic_analysis.py').read())
-
-# Quarterly analysis
-exec(open('wrappers/run_quarters_report.py').read())  # No plots version
-
-# Telescope analysis
-exec(open('wrappers/run_telescope_analysis.py').read())
-```
-
-### **Creating Custom Scripts**
-```python
-# Create a mobile-optimized script
-def mobile_observation_report():
-    """Generate a simple observation report optimized for mobile"""
-    try:
-        # Import required modules
-        import sys
-        sys.path.append('.')
-        
-        from config import settings
-        from analysis import generate_observation_schedule
-        
-        # Generate report
-        print("📱 Mobile Observation Report")
-        print("=" * 30)
-        
-        # Add your custom logic here
-        
-    except Exception as e:
-        print(f"❌ Error: {e}")
-        print("Try using desktop version for full functionality")
-
-# Run custom script
-mobile_observation_report()
-```
-
----
-
-## ⚠️ **Troubleshooting**
-
-### **Common Issues**
-
-#### **Import Errors**
-```python
-# Error: No module named 'numpy'
-# Solution:
-import pip
-pip.main(['install', 'numpy'])
-
-# Error: No module named 'config.settings'  
-# Solution: Check file structure and ensure config/ directory exists
-import os
-print(os.listdir('.'))  # Check current directory contents
-```
-
-#### **File Path Issues**
-```python
-# Error: File not found
-# Solution: Check current directory and file paths
-import os
-print(f"Current directory: {os.getcwd()}")
-print(f"Files: {os.listdir('.')}")
-
-# Change to correct directory
-os.chdir('astropy')
-```
-
-#### **Memory Issues**
-```python
-# Error: Memory error or app crashes
-# Solution: Use simpler scripts
-exec(open('wrappers/run_report_only.py').read())  # Lighter version
-# Avoid complex plotting scripts on older devices
-```
-
-#### **Matplotlib Issues**
-```python
-# Error: matplotlib backend issues
-# Solution: Configure backend
-import matplotlib
-matplotlib.use('Agg')  # Non-interactive backend
-
-# Or disable plotting entirely
-import matplotlib
-matplotlib.pyplot.ioff()  # Turn off interactive mode
-```
-
-### **Performance Optimization**
-
-#### **For Older Devices**
-```python
-# Use report-only versions
-exec(open('wrappers/run_report_only.py').read())
-exec(open('wrappers/run_quarters_report.py').read())
-
-# Avoid memory-intensive operations
-# Skip complex plotting when possible
-```
-
-#### **For Better Performance**
-```python
-# Close Pythonista and restart between heavy operations
-# Clear variables when done
-del large_variables
-import gc
-gc.collect()
-```
-
-### **Debugging Tips**
-```python
-# Check system info
-import platform
-print(f"Platform: {platform.platform()}")
-print(f"Python: {platform.python_version()}")
-
-# Check available memory (if possible)
-import sys
-print(f"Python path: {sys.path}")
-
-# Test individual components
-try:
-    from astronomy import celestial
-    print("✅ Astronomy module works")
-except Exception as e:
-    print(f"❌ Astronomy module error: {e}")
-```
-
----
-
-## 📊 **Performance Expectations**
-
-### **Expected Performance on iOS**
-- **iPhone 12 or newer**: Good performance for most features
-- **iPhone 8-11**: Moderate performance, avoid complex plotting
-- **iPhone 7 or older**: Basic functionality only, use report-only scripts
-
-### **Execution Times (Estimated)**
-- **run_report_only.py**: 5-10 seconds
-- **run_max_objects.py**: 10-20 seconds  
-- **run_mosaic_analysis.py**: 30-60 seconds (may timeout)
-- **Complex plotting**: May not work on older devices
-
-### **Memory Usage**
-- **Basic reports**: ~100-200MB
-- **With plotting**: ~300-500MB
-- **Complex analysis**: ~500MB+ (may cause crashes)
-
----
-
-## 🔄 **Best Practices**
-
-### **Mobile-Specific Recommendations**
-1. **Start Simple**: Begin with `run_report_only.py`
-2. **Test Incrementally**: Try one feature at a time
-3. **Save Work**: Export results before trying complex operations
-4. **Use WiFi**: Ensure stable internet for setup
-5. **Keep Backups**: Save working configurations
-
-### **Workflow Suggestions**
-1. **Planning Phase**: Use mobile for quick checks and basic reports
-2. **Detailed Analysis**: Use desktop for complex plotting and analysis
-3. **Field Use**: Mobile for quick reference and basic planning
-4. **Data Export**: Transfer results between devices as needed
-
-### **Battery Management**
-- Close other apps during intensive operations
-- Use low power mode if available
-- Keep device plugged in for long operations
-
----
-
-## 🆕 **Future Improvements**
-
-### **Planned Mobile Features**
-- Simplified mobile-specific interfaces
-- Touch-optimized controls
-- Reduced dependency requirements
-- Mobile-specific plotting options
-- Offline capability improvements
-
-### **Contributing to Mobile Development**
-- Test features on your iOS device
-- Report compatibility issues
-- Suggest mobile-specific improvements
-- Help optimize performance
-
----
-
-## 📞 **Getting Help**
-
-### **Support Resources**
-- **Main Documentation**: `documentation/` folder
-- **Mobile-Specific**: This mobile app documentation
-- **Pythonista Help**: Pythonista app documentation
-- **Community**: iOS astronomy app communities
-
-### **Reporting Mobile Issues**
-Include in your report:
-- iOS version and device model
-- Pythonista version
-- Complete error messages
-- Steps to reproduce
-- Whether it works on desktop
-
----
-
-**📱 Happy Mobile Observing! 🔭**
-
-*Remember: Mobile features are experimental - use desktop for production planning*
+# Set up AstroScope on iOS
+
+The working folder is the one containing [config.json](../../config.json), [scope_data.json](../../scope_data.json), `catalogs/` and `mobile_app/`. The launcher is one level down in `mobile_app/`. Keep the rest of the folder intact.
+
+[Illustrated manual (PDF)](../guide/AstroScope_Guide.pdf) · [App controls](../../mobile_app/README.md)
+
+## Get the files
+
+1. On the [project page](https://github.com/popoloni/astropy), choose **main → Code → Download ZIP**. Alternatively, use the smaller [iOS package built from this checkout](../MOBILE_APP_DEPLOYMENT_GUIDE.md).
+2. In Files, extract the archive to a new folder. If it is on a cloud drive, make sure all its contents are available on the device. The folder must allow the app to create files.
+3. Use the steps below for your Python host. The packages in the repository's desktop requirements are unnecessary on iOS.
+
+### Pythonista 3.4
+
+Copy the whole extracted folder into Pythonista's files. Open **mobile_app → main.py** and tap Run. Look for **AstroScope 1.4.1** at the top. Closing that view ends the session. If a shortcut opens an older folder, point it to the new launcher.
+
+### Juno 5
+
+Open the extracted folder as a project. Set **mobile_app → main.py** as the script target, run it and select the Browser tab in **Output**. The planner uses the available browser area. **Sky → Full screen** expands the map within that area. Juno controls the rest of its workspace.
+
+Keep the script running. If you open the planner in another browser on the same device, use the complete console address from the current run. Returning to the host may be necessary if iOS suspends it. An old bookmark will point to a stopped session.
+
+## Confirm the first launch
+
+On a fresh installation, expect **Sky**, **No target · night sky**, **Milano** and **Vespera Passenger** in Alt/Az. Tap the highlighted tab to show the header, then expand the Moon summary to check the IMX585 camera and 2.4° × 1.8° imaging field.
+
+1. In **Setup** choose an evening or tap **Auto**. Select the twilight level, minimum visible hours and actual equipment. Save edits to the site's brightness, camera filter or gain with **View updated night**.
+2. In **Targets** open an object and switch to **Sky**. Verify the same name appears in the selector. Try **Fit FOV → Restore**. In **Charts** choose **Both**.
+3. Check **Balcony → Opening** before relying on any proposed times. The initial site limits are examples. [Measure the opening](../BALCONY.md) separately for each instrument position.
+4. Stop the script and rerun it. The last working setup and tab should return. A new evening clears the old target search and time filter.
+
+## Move or reset an existing installation
+
+Back up the old folder before changing anything. Stop the script in both installations. Copy only the data you need to the new folder beside `config.json`.
+
+| Goal | Action |
+| --- | --- |
+| Keep measurements, exposure settings and accepted frames | Copy `observatory.json` if it exists. |
+| Resume the previous setup and display | Also copy `astroscope-display.json`. |
+| Keep personal data and start with the default view | Leave `astroscope-display.json` in the old folder. To reset in place, move just that file to a backup. |
+| Return to the standard equipment within the app | Open **Setup**, choose **Use Milano · Vespera Passenger** if shown, then **View updated night**. **Auto** resets a fixed evening date. |
+| Keep a custom location | Merge its entry into the new `config.json` under the same ID. Preserve any custom equipment IDs in the root `scope_data.json` as well. Restart after editing. |
+| Move from the Kivy prototype | Recreate the setup in the current app. The older `astroscope_settings.json` has a different format. |
+
+The two data files can be absent until the first relevant save. The phone and desktop projects do not merge changes. Keep an authoritative copy if you edit on more than one device.
+
+## Troubleshooting
+
+- **Module or catalogue missing.** Re-extract the full project. Copying just `main.py` or the `mobile_app` folder leaves the shared engine behind.
+- **Stale or empty browser tab.** Stop the previous run. Launch the script once and use the fresh address. Opening the HTML file directly cannot load the nightly plan.
+- **Wikipedia will not open.** Hold the link, copy it and paste it into Safari. The planner itself works offline.
+- **Wrong clock or date.** Read the clock on the map in the selected site's time zone. Tap **Live** for now. Midnight belongs to the session that began the preceding evening. The slider endpoints show twilight.
+- **Wrong history.** Check the site, telescope, mount, selected filter and evening. Look in **Plan → Logbook** before entering the same minutes again.

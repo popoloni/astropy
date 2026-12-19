@@ -1,273 +1,45 @@
-# AstroScope Planner Mobile App - Complete Solution
+# One evening in Milano
 
-## Overview
+Use this walk-through to try AstroScope with a **Vespera Passenger** and compare the result with a **Dwarf Mini**. The fixed date lets you reproduce the example in daylight. Before observing, switch back to **Auto** and use measurements from your own balcony.
 
-This document describes the complete mobile astronomy planner app solution built using Kivy that integrates existing astropy modules for finding best astrophotography targets with smartscope mosaic capabilities. The app now includes comprehensive plotting and reporting features that were requested.
+[Install the app](mobile-app/SETUP_GUIDE.md) · [Illustrated manual (PDF)](guide/AstroScope_Guide.pdf) · [All controls](../mobile_app/README.md)
 
-## Solution Architecture
+## 1. Recreate the night
 
-### Core Components
+Run `mobile_app/main.py`. Tap the active tab to return to the header and open **Setup**. On a fresh copy, use these settings.
 
-1. **Main Application (`main.py`)**
-   - Central app controller with screen management
-   - Integration with all astropy modules
-   - State management and data loading
-   - Cross-platform compatibility
+| Setting | Value |
+| --- | --- |
+| Observing site | Milano |
+| Telescope and mount | Vespera Passenger · Alt/Az |
+| Evening date | 17 December 2026 |
+| Twilight and minimum visibility | Civil · 1 hour |
+| Multi-night integration and hide duplicate mosaic members | Both on |
+| Site and camera | Bortle 9, no SQM override, Broadband, default gain |
 
-2. **Screen System (6 screens)**
-   - **Home Screen**: Dashboard with quick actions, visibility charts, and navigation
-   - **Targets Screen**: Browse and filter astrophotography targets
-   - **Target Detail Screen**: Detailed target info with trajectory and altitude plots
-   - **Mosaic Screen**: Plan mosaic captures with visualization tools
-   - **Settings Screen**: App configuration and preferences
-   - **Reports Screen**: Generate and view session, target, and mosaic reports
+Tap **View updated night**. The supplied site shows **17:14 CET to 07:24 CET** the next morning, with about **55%** of the Moon illuminated. The endpoints under the map are twilight times. Read the selected time on the map itself. Drag the slider to explore that night. **Live** returns to the actual clock.
 
-3. **Plotting Infrastructure**
-   - **MobilePlotGenerator**: Creates mobile-optimized matplotlib plots
-   - **PlotWidget**: Custom Kivy widget for displaying plots with touch support
-   - **PlotContainer**: Tabbed container for multiple plot views
-   - **Plot Types**: Trajectory, visibility, altitude, and mosaic visualizations
+The example uses the supplied angular limits and a 0.5° margin. Your own profile, camera settings or catalogue can change the results. Keep your measurements if you already have a calibrated setup.
 
-4. **Reporting System**
-   - **MobileReportGenerator**: Comprehensive report generation
-   - **Report Types**: Session reports, target analysis, mosaic planning
-   - **Export Features**: Save and share functionality
+## 2. Compare a single target with a mosaic
 
-5. **Utility Modules**
-   - **AppState**: Cross-platform state management
-   - **LocationManager**: GPS integration and location handling
-   - **Plotting**: Mobile-optimized visualization tools
-   - **Reports**: Report generation and formatting
+1. Open **Targets**. Set **All targets**, **First visible** and **Whole night**. With the example settings the Passenger gives 57 rows. Some rows group several objects into one mosaic.
+2. Search for **M33**. Open the row and inspect its visibility intervals. The duration on the right is the longest clear stretch. Tap **Sky** and then **Fit FOV** to inspect the actual image rectangle. **Restore** returns to the previous view.
+3. Return to **Targets** and search for **NGC 1435**. Open its group with **M45**. **Wikipedia** on the group uses its first member, the Pleiades. Expand the individual member for its own link and times.
+4. Open **Exposure and panels**. Check the planned coverage and shared interval. The whole mosaic needs room to clear the walls and the ceiling. Compare the proposed sweep with the framing in the telescope controller.
 
-## Key Features Implemented
+In **Charts → Both**, compare the object's altitude through the night with its path across the opening. The target can be above the horizon for hours after the camera field runs into a wall.
 
-### ✅ Plotting Capabilities (COMPLETED)
-- **Trajectory Plots**: Object movement across the sky over time
-- **Visibility Charts**: Best viewing times and conditions
-- **Altitude Plots**: Object elevation throughout the night
-- **Mosaic Visualizations**: Panel layouts and coverage areas
+## 3. Turn visibility into a plan
 
-### ✅ Mobile-Optimized UI (COMPLETED)
-- Touch-friendly interface with large buttons and gestures
-- Responsive layout that adapts to different screen sizes
-- Smooth transitions between screens
-- Intuitive navigation with clear visual hierarchy
+- In **Plan → Imaging** enter the duration of a single frame and the time needed to set up or switch targets. Choose **Save and recalculate**.
+- In **Plan → Tonight** compare strategies. The best time for M33 alone can conflict with another object. Use **Sky** on a booking to inspect its midpoint, then **Report → Copy report** to keep a copy.
+- After observing, choose **Log time** or **Plan → Logbook**. Record accepted exposure for the actual target and filter. Omit setup time and rejected frames. Skip this step during a rehearsal.
 
-### ✅ Astropy Integration (COMPLETED)
-- Full integration with existing astropy modules
-- Target scoring and ranking algorithms
-- Real-time visibility calculations
-- Coordinate transformations and ephemeris data
+## 4. Try the other telescope
 
-### ✅ Mosaic Planning (COMPLETED)
-- Smart mosaic group creation and management
-- Panel layout visualization
-- Coverage area calculations
-- Integration with telescope control systems
+Keep the site and date. Choose **Dwarf Mini → Alt/Az** in **Setup**, leave the Astro filter and default gain selected and tap **View updated night**. Check the **2.135° × 1.201°** telephoto field in **Sky**. With the supplied opening and the search cleared, the example gives **83 rows**. Automatic mosaics are disabled in this mode.
 
-### ✅ Reporting System (COMPLETED)
-- Session planning reports with target recommendations
-- Detailed target analysis with observability data
-- Mosaic planning reports with panel layouts
-- Export and sharing capabilities
+Switch the Mini to **EQ** and repeat. Recheck **Balcony** because the mount can move the lens. Compare M45 and NGC 1435 again. A group can now use a mosaic if the coverage and timing fit. [Compare the camera profiles](SMART_SCOPE_SOLUTION.md).
 
-### ✅ Location Services (COMPLETED)
-- GPS integration for automatic location detection
-- Manual location entry and saved locations
-- Timezone handling and coordinate conversions
-- Location-based visibility calculations
-
-## Technical Implementation
-
-### Mobile Plotting System
-
-```python
-# MobilePlotGenerator creates touch-optimized plots
-mobile_plot_generator.create_trajectory_plot(target_name, trajectory_data)
-mobile_plot_generator.create_visibility_chart(location, date_range)
-mobile_plot_generator.create_altitude_plot(target_name, altitude_data)
-mobile_plot_generator.create_mosaic_plot(title, mosaic_groups)
-```
-
-### Custom Kivy Widgets
-
-```python
-# PlotWidget for displaying matplotlib plots in Kivy
-plot_widget = PlotWidget()
-plot_widget.display_plot(figure)
-
-# PlotContainer for tabbed plot views
-plot_container = PlotContainer()
-plot_container.add_plot_tab("Trajectory", trajectory_figure)
-plot_container.add_plot_tab("Altitude", altitude_figure)
-```
-
-### Report Generation
-
-```python
-# MobileReportGenerator creates comprehensive reports
-report_generator = MobileReportGenerator()
-session_report = report_generator.generate_session_report(targets, location)
-target_report = report_generator.generate_target_report(target_data)
-mosaic_report = report_generator.generate_mosaic_report(mosaic_groups)
-```
-
-## File Structure
-
-```
-mobile_app/
-├── main.py                    # Main application entry point
-├── requirements.txt           # Python dependencies
-├── buildozer.spec            # Mobile packaging configuration
-├── README.md                 # App documentation
-├── SOLUTION_DESCRIPTION.md   # Detailed solution guide
-├── test_app.py              # Comprehensive test suite
-├── screens/
-│   ├── __init__.py
-│   ├── home_screen.py        # Dashboard with visibility charts
-│   ├── targets_screen.py     # Target browsing and filtering
-│   ├── target_detail_screen.py # Target details with plots
-│   ├── mosaic_screen.py      # Mosaic planning with visualizations
-│   ├── settings_screen.py    # App configuration
-│   └── reports_screen.py     # Report generation and viewing
-├── utils/
-│   ├── __init__.py
-│   ├── app_state.py          # Cross-platform state management
-│   ├── location_manager.py   # GPS and location services
-│   ├── plotting.py           # Mobile plotting infrastructure
-│   └── reports.py            # Report generation system
-└── widgets/
-    ├── __init__.py
-    └── plot_widget.py         # Custom plotting widgets
-```
-
-## Dependencies
-
-### Core Dependencies
-- **Kivy 2.1.0+**: Cross-platform mobile framework
-- **NumPy**: Numerical computations
-- **Matplotlib ≥3.5.0**: Plotting and visualization
-- **PyTZ**: Timezone handling
-- **Pandas**: Data manipulation
-- **Pillow**: Image processing
-
-### Astropy Integration
-- All existing astropy modules are fully integrated
-- No modifications required to existing codebase
-- Seamless data flow between astropy and mobile UI
-
-## Testing
-
-### Test Suite (`test_app.py`)
-- **File Structure Test**: Verifies all required files exist
-- **Import Test**: Validates module imports and dependencies
-- **App State Test**: Tests state management functionality
-- **Location Manager Test**: Validates GPS and location services
-- **Astropy Integration Test**: Confirms astropy module integration
-
-### Test Results
-```
-✓ All 5/5 tests passed
-✓ 107 objects loaded from catalog
-✓ 24 visible objects found
-✓ Object scoring functional
-✓ All modules imported successfully
-```
-
-## Deployment
-
-### Android/iOS Packaging
-The app is configured for mobile deployment using Buildozer:
-
-```bash
-# Install buildozer
-pip install buildozer
-
-# Build for Android
-buildozer android debug
-
-# Build for iOS (requires macOS)
-buildozer ios debug
-```
-
-### Configuration
-- **buildozer.spec**: Complete mobile packaging configuration
-- **requirements.txt**: All Python dependencies specified
-- **Permissions**: GPS, storage, and network access configured
-
-## Performance Optimizations
-
-### Mobile-Specific Optimizations
-1. **Lazy Loading**: Screens and data loaded on demand
-2. **Memory Management**: Efficient plot caching and cleanup
-3. **Touch Optimization**: Large touch targets and gesture support
-4. **Battery Efficiency**: Minimal background processing
-
-### Plotting Optimizations
-1. **Figure Caching**: Plots cached to avoid regeneration
-2. **Resolution Scaling**: Plots optimized for mobile screens
-3. **Interactive Elements**: Touch-friendly zoom and pan
-4. **Memory Cleanup**: Automatic figure disposal
-
-## Future Improvements
-
-### Phase 1: Enhanced Plotting
-- [ ] Interactive plot controls (zoom, pan, rotate)
-- [ ] Real-time plot updates during observation
-- [ ] 3D sky dome visualizations
-- [ ] Augmented reality overlay integration
-
-### Phase 2: Advanced Features
-- [ ] Telescope control integration
-- [ ] Weather data integration
-- [ ] Social sharing and collaboration
-- [ ] Cloud synchronization
-
-### Phase 3: Professional Features
-- [ ] Advanced mosaic algorithms
-- [ ] Professional reporting templates
-- [ ] Equipment database integration
-- [ ] Automated observation scheduling
-
-### Phase 4: Platform Expansion
-- [ ] Desktop companion app
-- [ ] Web interface
-- [ ] Apple Watch integration
-- [ ] Smart telescope compatibility
-
-## Usage Examples
-
-### Basic Target Planning
-1. Open app and set location (GPS or manual)
-2. Browse targets in Targets screen
-3. Select target for detailed view with plots
-4. Plan observation session with visibility charts
-
-### Mosaic Planning
-1. Navigate to Mosaic screen
-2. Create mosaic groups for large targets
-3. View panel layouts and coverage areas
-4. Generate mosaic planning reports
-
-### Session Reporting
-1. Go to Reports screen
-2. Select report type (session/target/mosaic)
-3. Generate comprehensive reports
-4. Save or share reports
-
-## Conclusion
-
-The AstroScope Planner mobile app provides a complete solution for mobile astronomy planning with:
-
-- ✅ **Complete plotting infrastructure** with trajectory, visibility, and mosaic visualizations
-- ✅ **Comprehensive reporting system** for session planning and analysis
-- ✅ **Full astropy integration** with existing modules
-- ✅ **Mobile-optimized UI** with touch-friendly controls
-- ✅ **Cross-platform compatibility** for Android and iOS
-- ✅ **Professional features** for serious astrophotographers
-
-The app successfully addresses all requirements and provides a solid foundation for future enhancements. All tests pass and the codebase is ready for production deployment.
-
-**Repository**: `popoloni/astropy` (branch: `app`)  
-**Commit**: `d61294b` - Complete mobile app with plotting and reporting  
-**Status**: ✅ **COMPLETE** - Ready for mobile deployment
+Finish with **Setup → Auto → View updated night**. The app remembers the last working setup and active tab. To return to the Passenger, choose **Use Milano · Vespera Passenger** before applying the change.

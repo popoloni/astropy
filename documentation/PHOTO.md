@@ -4,7 +4,7 @@ Choose the site, telescope and mount. Open **Balcony → Photo fit** and check t
 
 ## Capture the opening
 
-1. Mark the tripod feet and measure the height of the centre of the imaging lens. Repeat for the DWARF mini on the EQ wedge and for the Vespera Passengers. A lateral shift of 5 cm at a wall 1 m away changes a sight line by up to about 2.9°.
+1. Mark the tripod feet and measure the height of the centre of the imaging lens. Repeat for the DWARF mini on the EQ wedge and for the Vespera Passenger. A lateral shift of 5 cm at a wall 1 m away changes a sight line by up to about 2.9°.
 2. Use the mini’s wide lens, or place a phone camera at the position of the imaging lens. Use an ordinary rectilinear photograph. Avoid mirrored previews, screenshots with annotations, panorama stitching, fisheye lenses and digital zoom.
 3. Include the ceiling, both walls and the railing. For several photos keep the lens centre fixed and overlap the views. Twilight makes the sky easier to distinguish. For star matching, wait until stars are visible. Record the **UTC** capture time of each frame. At 22:00 CET use 21:00 UTC. At 22:00 CEST use 20:00 UTC. Remember the date change around midnight.
 4. Choose a JPEG or PNG in **Photo on this device**. In Pythonista the **Pythonista Photos** button is an alternative if the embedded browser cannot select a file. The photo stays on the device. Only the reviewed mask and profile settings are written.
@@ -44,4 +44,4 @@ The importer reads the first 128 KiB of a FITS primary header or a plain-text he
 
 ## Verification
 
-Run `node tests/photo_checks.js` on desktop for synthetic projection, roll, angle wrap, segmentation, overlap, WCS and catalog-pattern checks. The simulated star field uses real catalog directions and synthetic light peaks. Test your own camera, sky and balcony before relying on predicted boundaries.
+Run `node tests/photo_checks.js` from the full desktop checkout for synthetic projection, roll, angle wrap, segmentation, overlap, WCS and catalog-pattern checks. The simulated star field uses real catalog directions and synthetic light peaks. Test your own camera, sky and balcony before relying on predicted boundaries.

@@ -1,5 +1,7 @@
 # Camera gain and deep-sky filters
 
+In **Setup**, select the telescope and mount before choosing **Filter**. Leave **Gain** blank for the default. Check [Exposure and panels](EXPOSURE.md) after changing either setting.
+
 Use the telescope's main camera for these settings. The values below come from manufacturer guidance for deep-sky imaging. **Default** leaves gain selection to the telescope. For automatic settings, check the controller or a saved raw frame to see what the telescope used. The planner does not change the camera.
 
 | Instrument | Gain evidence and limits | Available deep-sky filters |

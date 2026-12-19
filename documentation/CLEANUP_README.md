@@ -1,149 +1,27 @@
-# AstroScope Cleanup Scripts
+# Keep your data when upgrading or clearing caches
 
-This document describes the cleanup scripts available for maintaining a clean development environment.
+## Move to a new version
 
-## Quick Cleanup
+Stop the running planner and keep a copy of the old folder. Extract the new project into a separate writable folder. Open it once to check the installation, stop it again, then transfer your settings.
 
-For immediate cleanup before testing or committing:
+| File in the project root | What to keep |
+| --- | --- |
+| `observatory.json` | Balcony openings, saved observing conditions, imaging settings and integration history. Copy it before using the new installation. |
+| `astroscope-display.json` | Optional. Copy this to restore your last setup, tab and display preferences. Leave it behind to start with the supplied app defaults. |
+| `config.json`, `scope_data.json` and files in `catalogs/` | If you edited them, transfer your own entries while retaining new fields and model corrections. Preserve the IDs used by the saved profiles. |
 
-```bash
-# Option 1: Use the bash wrapper (fastest)
-./clean.sh
+Open **Setup**, select a familiar site, telescope and mount, then check **Balcony** and the time logged for a familiar target. Keep the backup until you have checked all the setups you use. If you have data in both installations, replacing one file with the other will discard the destination history.
 
-# Option 2: Run the Python script directly
-python3 clean_cache.py
+For a new device, read the [iOS instructions](../mobile_app/README.md). The [iOS ZIP builder](../utilities/build_ios.py) omits both personal JSON files. It does include the sites and coordinates in your local configuration, so review them before sharing a custom build.
 
-# Option 3: Make it executable and run
-chmod +x clean_cache.py
-./clean_cache.py
+## Clear generated files on a computer
+
+Most upgrades need no cleanup. To inspect old bytecode or test caches, run the preview in the folder containing `config.json`.
+
+```sh
+python3 utilities/clean_cache.py --dry-run
 ```
 
-## What Gets Cleaned
+Check the paths. Run `python3 utilities/clean_cache.py` to remove those caches. On macOS or Linux, `sh utilities/clean.sh --dry-run` and `sh utilities/clean.sh` do the same thing.
 
-The cleanup scripts remove:
-
-### Python-related
-- `__pycache__` directories
-- `*.pyc` compiled Python files
-- `*.pyo` optimization files
-- `*.egg-info` directories
-- `build/` and `dist/` directories
-
-### Logs and Temporary Files
-- All `.log` files in `logs/` and `mobile_app/logs/`
-- JSON debug export files
-- `temp_report.txt`
-- `*.tmp` files
-- Backup files (`*~`)
-- Vim swap files (`*.swp`)
-
-### Test and Development Files
-- Test temporary plots in `tests/temp_plots/`
-- Regression test results in `tests/regression/`
-- Temporary baseline plots
-
-### System Files
-- `.DS_Store` files (macOS)
-- `Thumbs.db` files (Windows)
-
-### IDE and Editor Files
-- `.vscode/.ropeproject`
-- `.idea/` (PyCharm)
-- `.ropeproject/`
-- `.ipynb_checkpoints/` (Jupyter)
-
-### Coverage and Profiling
-- `.coverage*` files
-- `*.prof` files
-
-### Application Caches
-- Matplotlib cache
-- Astropy cache (if in project)
-
-## When to Use
-
-### Before Testing
-```bash
-./clean.sh && python3 mobile_app/main.py
-```
-
-### Before Committing
-```bash
-./clean.sh && git add . && git commit -m "Your commit message"
-```
-
-### After Development Session
-```bash
-./clean.sh
-```
-
-## Script Details
-
-### `clean_cache.py`
-- Comprehensive Python script with detailed progress reporting
-- Safe removal with error handling
-- Shows summary of operations performed
-- Displays project size after cleanup
-
-### `clean.sh`
-- Simple bash wrapper for quick access
-- Minimal output for fast cleanup
-
-### `utilities/clean_cache.py`
-- Legacy cleanup script (still functional)
-- Located in utilities directory
-
-## Safety Features
-
-- All operations are safe and reversible
-- No source code or important data files are removed
-- Error handling prevents script crashes
-- Warnings shown for any failed operations
-- Preserves important files like:
-  - Source code (`.py`, `.json`, `.md`)
-  - Configuration files
-  - Data catalogs
-  - Documentation
-
-## Example Output
-
-```
-🧹 AstroScope Cache and Log Cleanup
-========================================
-
-[1/26] Cleaning Python cache directories (__pycache__)...
-✅ No items found to remove
-
-[2/26] Cleaning Compiled Python files (*.pyc)...
-✅ Removed 15 items
-
-...
-
-========================================
-🎯 Cleanup Summary:
-   Successful operations: 26/26
-✅ All cleanup operations completed successfully!
-🚀 Environment is now clean for testing or committing.
-📊 Current project size: 10M
-```
-
-## Integration with Development Workflow
-
-Add to your development routine:
-
-1. **Start of session**: `./clean.sh` (optional, for clean start)
-2. **Before testing**: `./clean.sh` (recommended)
-3. **Before committing**: `./clean.sh` (highly recommended)
-4. **End of session**: `./clean.sh` (good practice)
-
-## Troubleshooting
-
-If the script fails:
-1. Check file permissions: `ls -la clean_cache.py clean.sh`
-2. Make executable: `chmod +x clean_cache.py clean.sh`
-3. Run with Python directly: `python3 clean_cache.py`
-4. Check for file locks or permissions issues
-
-## Customization
-
-To add custom cleanup operations, edit `clean_cache.py` and add entries to the `cleanup_operations` list following the existing pattern. 
+The script looks for `__pycache__`, `.pytest_cache`, `.mypy_cache`, `.ruff_cache`, `.pyc` and `.pyo` inside this checkout. It skips symbolic links, virtual environments and nested Git projects. Keep user files outside the cache directories. The command leaves your observing data, plots, logs, backups, editor settings and home directory caches alone. A nonzero exit means you should review the reported errors.

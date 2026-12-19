@@ -9,17 +9,17 @@ It includes:
 - Deep sky objects (red dots with labels)
 - Nebula paths (red outlines)
 
-Usage: python constellation_visualizer.py <constellation_id>
-Example: python constellation_visualizer.py Ori
+Usage: python3 utilities/constellation_visualizer.py <constellation_id>
+Example: python3 utilities/constellation_visualizer.py Ori
 """
 
 import argparse
 import sys
 import os
-from pathlib import Path
 
 # Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if not __package__:
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Import the shared constellation plotting library
 from plots.constellation import plot_constellation_map, ConstellationPlotter
@@ -59,9 +59,9 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python constellation_visualizer.py Ori                    # Orion with colored DSOs and ellipses
-  python constellation_visualizer.py Cyg --no-colors-for-dso  # Cygnus with red DSOs only
-  python constellation_visualizer.py And --no-ellipses     # Andromeda with dots only (no ellipses)
+  python3 utilities/constellation_visualizer.py Ori                    # Orion with colored DSOs and ellipses
+  python3 utilities/constellation_visualizer.py Cyg --no-colors-for-dso  # Cygnus with red DSOs only
+  python3 utilities/constellation_visualizer.py And --no-ellipses     # Andromeda with dots only (no ellipses)
         """
     )
     
@@ -76,11 +76,11 @@ Examples:
     
     # Show help if no constellation provided
     if not args.constellation_id:
-        print("Usage: python constellation_visualizer.py <constellation_id> [options]")
+        print("Usage: python3 utilities/constellation_visualizer.py <constellation_id> [options]")
         print("\nExamples:")
-        print("  python constellation_visualizer.py Ori")
-        print("  python constellation_visualizer.py Cyg --no-colors-for-dso")  
-        print("  python constellation_visualizer.py And --no-ellipses")
+        print("  python3 utilities/constellation_visualizer.py Ori")
+        print("  python3 utilities/constellation_visualizer.py Cyg --no-colors-for-dso")
+        print("  python3 utilities/constellation_visualizer.py And --no-ellipses")
         
         # Show available constellations
         available = list_available_constellations()
@@ -111,7 +111,7 @@ Examples:
     
     if not success:
         print(f"Error: Constellation '{args.constellation_id}' not found!")
-        print("Use --help to see available constellations.")
+        print("Run without arguments to see available constellations.")
         sys.exit(1)
 
 

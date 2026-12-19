@@ -164,7 +164,7 @@ def plot_constellation_stars(ax, constellation, color='white', size_factor=1.0):
         star_id = star["id"]
         
         # Convert magnitude to marker size (brighter stars = larger)
-        size = max(20, 200 / (magnitude + 2)) * size_factor
+        size = max(20, 200 / max(0.5, magnitude + 2)) * size_factor
         
         ax.scatter(ra, de, s=size, c=color, marker='*', alpha=0.8, edgecolors='lightgray')
         star_positions[star_id] = (ra, de)
@@ -210,7 +210,7 @@ def plot_deep_sky_objects(ax, plotter, objects, use_dso_colors=True, show_ellips
         magnitude = obj.get("magnitude", 5)
         
         # Size based on magnitude (brighter = larger)
-        size = max(100, 300 / (magnitude + 1))
+        size = max(100, 300 / max(0.5, magnitude + 1))
         
         # Plot as yellow star
         ax.scatter(ra, de, s=size, c='gold', marker='*', alpha=0.9, 
@@ -395,4 +395,4 @@ def plot_constellation_map(constellation_id, use_dso_colors=True, show_ellipses=
     
     plt.tight_layout()
     
-    return fig, ax 
+    return fig, ax

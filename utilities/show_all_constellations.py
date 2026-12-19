@@ -6,11 +6,11 @@ This script creates scalable vector constellation visualizations using SVG outpu
 Perfect for high-resolution displays and infinite zooming capability.
 Includes live viewing in Pythonista!
 
-Usage: python show_all.py [constellation_id] [options]
+Usage: python3 utilities/show_all_constellations.py [constellation_id] [options]
 Examples: 
-  python show_all.py                   # SVG grid view with live preview
-  python show_all.py Ori               # SVG view of Orion with live preview
-  python show_all.py --all             # List all available constellations
+  python3 utilities/show_all_constellations.py                   # SVG grid view with live preview
+  python3 utilities/show_all_constellations.py Ori               # SVG view of Orion with live preview
+  python3 utilities/show_all_constellations.py --all             # List all available constellations
 """
 
 import json
@@ -35,10 +35,8 @@ try:
     import ui
     from objc_util import *
     PYTHONISTA_AVAILABLE = True
-    print("🍎 Pythonista detected - Live SVG viewing enabled!")
 except ImportError:
     PYTHONISTA_AVAILABLE = False
-    print("💻 Running on desktop - Browser SVG viewing enabled!")
 
 
 @dataclass
@@ -387,7 +385,9 @@ class MacOSBrowserView:
                 self.temp_html_file = f.name
             
             # Open in default browser
-            webbrowser.open(f'file://{self.temp_html_file}')
+            if not webbrowser.open(Path(self.temp_html_file).as_uri()):
+                print(f"Browser unavailable. Open {self.temp_html_file} for the preview.")
+                return
             
             print("🌐 Live SVG view opened in your web browser!")
             print("   • Mouse wheel to zoom in/out")
@@ -843,6 +843,7 @@ class SVGConstellationVisualizer:
         # Save SVG file
         if config.save_svg:
             svg_path = Path(config.svg_filename)
+            svg_path.parent.mkdir(exist_ok=True, parents=True)
             with open(svg_path, 'w', encoding='utf-8') as f:
                 f.write(svg_content)
             print(f"Vector SVG saved: {svg_path.absolute()}")
@@ -894,16 +895,7 @@ class SVGConstellationVisualizer:
             print(f"  • {stats.nebula_paths} nebula boundaries")
         
         print(f"\nSVG Output: {config.svg_filename}")
-        if PYTHONISTA_AVAILABLE:
-            print(f"🌟 Live view opened in Pythonista WebView!")
-            print(f"   • Pinch to zoom for infinite detail")
-            print(f"   • Perfect vector scaling!")
-        else:
-            print(f"🌐 Live view opened in your web browser!")
-            print(f"   • Mouse wheel zoom and click-drag pan")
-            print(f"   • Perfect vector scaling!")
-        print(f"Scalable vector format - infinite zoom capability!")
-    
+
     def list_available_constellations(self) -> List[str]:
         """List all available constellation IDs"""
         constellation_ids = [const["id"] for const in self.constellations]
@@ -917,11 +909,11 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  python show_all.py                       # Vector SVG grid view with live preview
-  python show_all.py Ori                   # Vector SVG Orion view with live preview
-  python show_all.py Cyg --no-colors-for-dso  # Cygnus with red DSOs only
-  python show_all.py And --no-ellipses     # Andromeda dots-only mode
-  python show_all.py --all                 # List all constellation IDs
+  python3 utilities/show_all_constellations.py                       # Vector SVG grid view with live preview
+  python3 utilities/show_all_constellations.py Ori                   # Vector SVG Orion view with live preview
+  python3 utilities/show_all_constellations.py Cyg --no-colors-for-dso  # Cygnus with red DSOs only
+  python3 utilities/show_all_constellations.py And --no-ellipses     # Andromeda dots-only mode
+  python3 utilities/show_all_constellations.py --all                 # List all constellation IDs
   
 🌟 Pythonista Features:
   • Live interactive WebView with zoom controls
@@ -969,6 +961,8 @@ Examples:
     
     # Create configuration
     if args.constellation_id:
+        if visualizer.find_constellation(args.constellation_id) is None:
+            parser.error(f"Unknown constellation '{args.constellation_id}'. Use --all to list IDs.")
         config = VectorConfig.for_constellation(args.constellation_id)
         print(f"Creating vector SVG view for constellation {args.constellation_id.upper()}")
     else:

@@ -9,8 +9,8 @@ section('Start here')
 lesson('launch-sky','Install or update AstroScope',
 'Choose one launcher. Keep the entire project together so the local web interface can find the catalogs, optics and planning engine.',
 'Keep your measurements|Stop the old script. Extract 1.4.1 to a new folder. Copy observatory.json next to config.json. Keep custom site IDs. For a fresh start in Milano, leave astroscope-display.json in the old folder. Copy it only to resume your previous view and site.',
-'Pythonista|Copy the entire AstroScope_Balcony folder to Pythonista. Run mobile_app/main.py. The app opens its own local view. No package installation is required.',
-'Juno 5|Open the project root. Choose mobile_app/main.py as the script target, run it and open the Browser tab in Output. If needed, use the local address printed while the script runs.',
+'Pythonista|Copy the entire folder containing config.json into Pythonista. Run mobile_app/main.py. The app opens its own local view. No package installation is required.',
+'Juno 5|Open the project root. Run mobile_app/main.py as the script target. Choose Output → Browser. Keep Juno running. Full screen expands the map within this pane.',
 'The first launch opened Sky at Milano with Vespera Passenger in Alt/Az. No target was selected. At 19:45 CET on 17 December 2026 the map followed the local clock. Tap the active Sky tab to reveal Setup.')
 lesson('targets','Start with tonight’s sky',
 'On the first launch, the map fills the main part of the screen. Tap the active tab to return to the header. The example below shows Targets after changing telescopes.',
@@ -91,7 +91,7 @@ lesson('wiki-group','Look up a target on Wikipedia',
 'Use the Wikipedia link inside an expanded target, in its chart details or below the standard sky map. It appears once you have chosen an object.',
 'Open the first member|For a mosaic, the first listed object supplies the link. Here M45 comes before NGC 1435, so Wikipedia opens the Pleiades article. Scroll to Mosaic members, expand the member you want and tap its Wikipedia link.',
 'Recognise a lookup|AstroScope uses English Wikipedia. When an article title is uncertain, it opens a Wikipedia search. The app builds the link offline. Reading the external page requires internet access.',
-'Come back to the planner|Return from Safari or close the new browser tab. In a full-screen map, tap Exit first to see the link. External pages can be bright even with Night enabled.',
+'If Safari stays closed|Exit the full-screen map to see the link. In Pythonista, press and hold Wikipedia, copy the link and paste it into Safari. External pages can be bright in Night mode.',
 'The test intercepted the outgoing links for the M45 mosaic and M33. They pointed to Pleiades and Triangulum Galaxy. The original planner stayed open and sent no local address to Wikipedia.')
 
 section('Explore the sky')
@@ -223,7 +223,7 @@ lesson('logbook','Record accepted integration',
 'Logging 12 minutes for M3 completed this goal. Changing only its priority kept a single entry. Switching mounts hid the entry and returning restored it. Removal was also tested.')
 lesson('report','Save the night report',
 'Open Report after the last recalculation. It provides a text snapshot of the active setup and the proposed night.',
-'Confirm the header|Check location, date, time zone, scope, sensor, field, mount and opening. Review the integration settings and number of objects. Personal changes made after copying require a new copy.',
+'Confirm the header|Check the site name, date, time zone, telescope, field, mount and opening. The summary leaves out site coordinates. After any changes, copy the report again.',
 'Copy or select|Tap Copy report. Paste the result into Notes or another document. If automatic clipboard access is unavailable, the text is selected for you. Use the system Copy command.',
 'Transfer the plan|Keep the report with your session notes. The controller still needs the target, actual frame length and start and stop times. The report does not write to either telescope.',
 'The browser copied the entire report and matched it to the planner output. A second test denied clipboard access and checked that the complete text was selected.')

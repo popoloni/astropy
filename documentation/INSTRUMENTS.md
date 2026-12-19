@@ -1,6 +1,6 @@
 # Instrument fields for balcony observing
 
-Verified for the nine existing models on 17 December 2026. AstroScope reads the root `scope_data.json`. The copy under `mobile_app` supports older demos. A regression test compares them. The original catalogue identifiers are unchanged.
+Verified for the nine existing models on 17 December 2026. AstroScope reads the root `scope_data.json`. The full checkout has a second copy under `mobile_app` for older demos. The portable ZIP needs only the root file. Choose **Vespera Passenger** in Setup for the model Vaonis calls Passengers.
 
 ## Imaging field and mosaic
 
@@ -37,4 +37,4 @@ All angular fields are width × height in degrees. The rectangle represents a si
 
 ## Verification
 
-Run `python3 -S -m unittest tests.test_instruments` from the project root. This checks active sensor dimensions, nominal fields, diagonals, focal ratios, mode changes, exposure bounds, output metadata and agreement between the two bundled catalogs. No external astronomy package is required.
+Run `python3 -S -m unittest tests.test_instruments` from the full desktop checkout. This checks active sensor dimensions, nominal fields, diagonals, focal ratios, mode changes, exposure bounds, output metadata and agreement between the two bundled catalogs. No external astronomy package is required.

@@ -1,75 +1,30 @@
-# DSO and High-Precision Astronomy Accuracy Report
+# Star and deep-sky position checks
 
-## Executive Summary
+A deep-sky object (DSO) is a target such as a nebula, galaxy or star cluster. AstroScope converts catalog coordinates into altitude and azimuth for the observing site and time. The desktop tests compare these directions with Astropy. They also check coordinate parsing and print a separate comparison of calculation modes.
 
-**Overall Status**: FAILED
-**Test Location**: 45.52°N, 9.22°E
-**Total Tests**: 42
-**High-Precision Module**: Available
+Install the [desktop test packages](README.md#run-the-desktop-tests), then run this command in the project folder.
 
-## Deep Sky Object Position Accuracy
+```sh
+python3 -m pytest -q -s tests/test_astronomy_dso_precision.py
+```
 
-- **Status**: POOR
-- **Maximum Error**: 2210.2 arcminutes (36.836°)
-- **Average Error**: 244.6 arcminutes (4.076°)
-- **Test Objects**: Messier catalog objects (M1, M42, M31, M51, M13, M45)
-- **Assessment**: ❌ FAILED
+## What the results mean
 
-## Constellation Star Position Accuracy
+The sample below used Cavriglia, Italy, with Astropy 8.0.3. An arcminute is 1/60 of a degree. The table shows the angular separation between each pair of calculated directions.
 
-- **Status**: POOR
-- **Maximum Error**: 326.6 arcminutes (5.443°)
-- **Average Error**: 141.3 arcminutes (2.355°)
-- **Test Stars**: Bright stars from Orion, Ursa Major, and Cassiopeia
-- **Assessment**: ❌ FAILED
+| Sample | Comparisons | Mean difference | Largest difference | Test requires less than |
+| --- | ---: | ---: | ---: | ---: |
+| Six deep-sky objects at three instants | 18 | 1.5′ | 7.5′ | 60′ |
+| Stars in Orion, Ursa Major and Cassiopeia | 18 | 2.7′ | 27.5′ | 30′ |
 
-## High-Precision vs Standard Implementation Comparison
+The six targets were M1, M42, M97, M33, M106 and M37. Each was checked at 22:00 UTC on 15 January, 15 April and 15 July 2024. The star sample used 15 April at 22:00 UTC. Some test objects were below the horizon to exercise the coordinate conversion.
 
-### LST
-- **Standard Error**: 5.591 minutes
-- **High-Precision Error**: 5.591 minutes
-- **Improvement**: 0.000 minutes (0.0%)
+## Why the largest difference is near the horizon
 
-### Sun Position
-- **High-Precision Error**: 50.1 arcminutes
-- **Note**: Standard function returns alt/az, not RA/Dec
+The planner includes an estimate of atmospheric refraction in apparent stellar altitude. This reference comparison uses Astropy’s geometric altitude in vacuum. Near the horizon the two can differ significantly. Betelgeuse was close to the horizon in the star sample and accounted for the largest difference. These figures include that difference in conventions and do not predict your telescope’s pointing accuracy.
 
-### Moon Position
-- **High-Precision Error**: 386.8 arcminutes
-- **Note**: Standard function returns alt/az, not RA/Dec
+For a balcony opening, use a measured clearance margin and check the whole sensor field against the edges. The [app manual](../documentation/guide/AstroScope_Guide.pdf) explains the opening and edge checks. The [after-midnight tests](ASTRONOMY_ACCURACY_SUMMARY.md#local-time-and-visibility) compare apparent altitude with apparent altitude for specific visibility crossings.
 
-## Coordinate Transformation Accuracy
+The separate calculation-mode comparison prints diagnostic values in equatorial coordinates. Its output is outside the altitude and azimuth statistics above. The older `dso_precision_accuracy_report.json` is a historical snapshot. Re-run the tests to check your own settings.
 
-- **Status**: EXCELLENT
-- **Maximum Error**: 0.0 arcminutes
-- **Average Error**: 0.0 arcminutes
-- **Functions Tested**: parse_ra(), parse_dec(), dms_dd()
-- **Assessment**: ✅ PASSED
-
-## Recommendations
-
-### High Priority
-- **DSO Position Accuracy**: Consider implementing proper coordinate transformations with precession/nutation
-- **Atmospheric Refraction**: Add atmospheric refraction corrections for low-altitude objects
-
-### Medium Priority
-- **Star Position Accuracy**: Review coordinate epoch and proper motion corrections
-- **Reference Frame**: Ensure consistent use of coordinate reference frames (J2000.0)
-
-### General Improvements
-- **Testing Coverage**: Extend tests to include more DSO types and fainter objects
-- **Seasonal Variation**: Test accuracy across full year and different latitudes
-- **Performance**: Benchmark high-precision implementations vs accuracy gains
-
-## Industry Standards Comparison
-
-| Application | Typical Accuracy Requirement |
-|-------------|------------------------------|
-| Professional Astronomy | < 1 arcsecond |
-| Amateur Telescope Pointing | < 5 arcminutes |
-| General Sky Charts | < 30 arcminutes |
-| Mobile Apps | < 2 degrees |
-
-### Our Performance
-- **DSO Positions**: Mobile level (2210.2 arcminutes)
-- **Star Positions**: Mobile level (326.6 arcminutes)
+[All checks](README.md) · [Sun, Moon and clock changes](ASTRONOMY_ACCURACY_SUMMARY.md)

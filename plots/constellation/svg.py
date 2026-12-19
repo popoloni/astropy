@@ -5,14 +5,23 @@ SVG Constellation Plotting Module
 Contains core SVG plotting functions migrated from show_all_constellations.py
 """
 
-import numpy as np
 from typing import List, Dict, Tuple
+from xml.sax.saxutils import escape
+
+
+def _marker_size(base, magnitude, minimum):
+    """Keep the original scale for faint targets and extend it smoothly past zero."""
+    factor = 1 - magnitude if magnitude < 0 else 1 / (1 + magnitude)
+    return max(minimum, base * factor)
 
 
 def coord_to_svg(ra: float, de: float, config, bounds: Tuple[float, float, float, float]) -> Tuple[float, float]:
     """Convert celestial coordinates to SVG coordinates"""
     min_ra, max_ra, min_de, max_de = bounds
-    
+    # The catalog includes both signed longitudes and values from 0 to 360.
+    # Use the equivalent longitude nearest the centre of this particular view.
+    ra += 360 * round(((min_ra + max_ra) / 2 - ra) / 360)
+
     # Convert to SVG coordinates 
     # For astronomical displays: RA increases right to left (east to west)
     # So we flip the RA coordinate transformation
@@ -36,17 +45,18 @@ def create_svg_output(config, bounds: Tuple[float, float, float, float],
      style="background-color: {config.background_color};">
      
   <!-- Scalable constellation visualization -->
+  <rect width="100%" height="100%" fill="{config.background_color}"/>
   <defs>
     <!-- Star symbol -->
     <g id="star">
       <polygon points="0,-1 0.3,-0.3 1,0 0.3,0.3 0,1 -0.3,0.3 -1,0 -0.3,-0.3" 
-               fill="currentColor" stroke="none"/>
+               stroke="none"/>
     </g>
     
     <!-- Bright star symbol -->
     <g id="bright-star">
       <polygon points="0,-1.2 0.35,-0.35 1.2,0 0.35,0.35 0,1.2 -0.35,0.35 -1.2,0 -0.35,-0.35" 
-               fill="currentColor" stroke="none"/>
+               stroke="none"/>
     </g>
   </defs>
   
@@ -107,6 +117,10 @@ def calculate_bounds(constellation_data_list: List[Tuple[Dict, str]],
     if not all_ras:
         return 0, 360, -90, 90
     
+    all_ras = [ra % 360 for ra in all_ras]
+    if max(all_ras) - min(all_ras) > 180:
+        # A constellation such as Pegasus straddles the zero meridian.
+        all_ras = [ra - 360 if ra > 180 else ra for ra in all_ras]
     min_ra, max_ra = min(all_ras), max(all_ras)
     min_de, max_de = min(all_des), max(all_des)
     
@@ -121,8 +135,8 @@ def calculate_bounds(constellation_data_list: List[Tuple[Dict, str]],
     ra_padding = max(ra_range * 0.1, 5.0)
     de_padding = max(de_range * 0.1, 5.0)
     
-    return (max(min_ra - ra_padding, 0), 
-           min(max_ra + ra_padding, 360),
+    return (min_ra - ra_padding,
+           max_ra + ra_padding,
            max(min_de - de_padding, -90), 
            min(max_de + de_padding, 90))
 
@@ -140,17 +154,17 @@ def plot_stars_svg(stars: List[Dict], config, bounds: Tuple[float, float, float,
         x, y = coord_to_svg(ra, de, config, bounds)
         
         # Size based on magnitude
-        size = max(0.5, config.star_base_size / (magnitude + 1))
-        
-        # Create star element
-        elements.append(f'  <use href="#star" x="{x}" y="{y}" '
-                      f'transform="scale({size})" fill="{config.star_color}" opacity="0.9"/>')
+        size = _marker_size(config.star_base_size, magnitude, 0.5)
+
+        # Scale the symbol locally, then translate its origin to the line vertex.
+        elements.append(f'  <use href="#star" transform="translate({x} {y}) scale({size})" '
+                        f'fill="{config.star_color}" opacity="0.9"/>')
         
         star_positions[star_id] = (x, y)
         
         # Add star names for bright stars if requested
         if config.show_star_names and magnitude < 2.5:
-            star_name = star.get("name", star_id)
+            star_name = escape(str(star.get("name", star_id)))
             elements.append(f'  <text x="{x + 3}" y="{y - 3}" fill="#87CEEB" '
                           f'font-size="{config.font_size * 0.8}" opacity="0.8">{star_name}</text>')
     
@@ -184,17 +198,16 @@ def plot_bright_stars_svg(bright_stars: List[Dict], config, bounds: Tuple[float,
     
     for obj in bright_stars:
         ra, de = obj["ra"], obj["de"]
-        name = obj["id"]
+        name = escape(str(obj["id"]))
         magnitude = obj.get("magnitude", 5)
         
         x, y = coord_to_svg(ra, de, config, bounds)
         
         # Size based on magnitude
-        size = max(0.8, config.bright_star_base_size / (magnitude + 1))
-        
-        # Create bright star element
-        elements.append(f'  <use href="#bright-star" x="{x}" y="{y}" '
-                      f'transform="scale({size})" fill="{config.bright_star_color}" opacity="0.95"/>')
+        size = _marker_size(config.bright_star_base_size, magnitude, 0.8)
+
+        elements.append(f'  <use href="#bright-star" transform="translate({x} {y}) scale({size})" '
+                        f'fill="{config.bright_star_color}" opacity="0.95"/>')
         
         # Add label
         elements.append(f'  <text x="{x + 3}" y="{y - 3}" fill="{config.bright_star_color}" '
@@ -207,10 +220,6 @@ def plot_dso_objects_svg(dso_objects: List[Dict], nebula_path_ids: set,
                        config, bounds: Tuple[float, float, float, float], 
                        stats, plotter) -> List[str]:
     """Generate SVG elements for deep sky objects"""
-    # Import astronomy utilities for DSO color function
-    import sys
-    import os
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     from astronomy.celestial import get_dso_color_and_category
     
     elements = []
@@ -247,7 +256,7 @@ def plot_dso_objects_svg(dso_objects: List[Dict], nebula_path_ids: set,
         
         # Plot center marker if appropriate
         if name not in nebula_path_ids and (not has_ellipse or not config.show_ellipses):
-            size = max(0.5, config.dso_base_size / (magnitude + 1)) if magnitude < 15 else 0.5
+            size = _marker_size(config.dso_base_size, magnitude, 0.5) if magnitude < 15 else 0.5
             
             if config.show_ellipses and not has_ellipse:
                 # Plus marker
@@ -263,7 +272,7 @@ def plot_dso_objects_svg(dso_objects: List[Dict], nebula_path_ids: set,
         # Add label
         label_color = '#FF0000' if not config.use_dso_colors else color
         elements.append(f'  <text x="{x + 2}" y="{y + 2}" fill="{label_color}" '
-                      f'font-size="{config.font_size * 0.7}" font-weight="bold" opacity="0.9">{name}</text>')
+                      f'font-size="{config.font_size * 0.7}" font-weight="bold" opacity="0.9">{escape(str(name))}</text>')
     
     return elements
 

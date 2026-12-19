@@ -1,51 +1,15 @@
 #!/usr/bin/env python3
-"""
-Test Runner Wrapper
-==================
-
-Simple wrapper to run tests from the root directory.
-Supports both standard subprocess version and Pythonista-compatible version.
-"""
-
+"""Exercise both night planners without installing any testing packages."""
 import sys
-import os
-import subprocess
+from pathlib import Path
+
 
 def main():
-    """Run the appropriate test based on environment"""
-    
-    print("🧪 ASTROPY TEST RUNNER")
-    print("=" * 50)
-    
-    # Check if we can use subprocess (not in Pythonista)
-    try:
-        # Try to run a simple subprocess command
-        subprocess.run(['echo', 'test'], capture_output=True, check=True)
-        subprocess_available = True
-    except:
-        subprocess_available = False
-    
-    if subprocess_available:
-        print("📍 Running standard test suite...")
-        try:
-            result = subprocess.run([
-                sys.executable, 
-                'tests/integration/comprehensive_test.py'
-            ], check=False)
-            return result.returncode
-        except Exception as e:
-            print(f"❌ Error running standard tests: {e}")
-            return 1
-    else:
-        print("📱 Running Pythonista-compatible test suite...")
-        try:
-            # Import and run the Pythonista version
-            sys.path.insert(0, 'tests/integration')
-            import comprehensive_test_pythonista
-            return comprehensive_test_pythonista.main()
-        except Exception as e:
-            print(f"❌ Error running Pythonista tests: {e}")
-            return 1
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from tests.integration.comprehensive_test import main as run
+    # iOS hosts cannot start subprocesses. No shell probes are needed.
+    return run(in_process=sys.platform in ('ios', 'darwin') or not sys.executable)
 
-if __name__ == "__main__":
-    sys.exit(main()) 
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -1,117 +1,60 @@
-# Astropy Test Suite
+# Check your AstroScope installation
 
-This directory contains the comprehensive test suite for the astropy astronomical calculation system.
+Start in the folder containing `astronightplanner.py`. Use a clean copy of the source for repeatable results. A saved balcony opening, exposure setting or observing log can change which targets appear. Keep your observing files in your everyday installation.
 
-## Directory Structure
+If you want to plan tonight’s observations, open the [app manual](../documentation/guide/AstroScope_Guide.pdf) or the [quick start](../README.md).
 
-```
-tests/
-├── __init__.py                 # Test suite documentation
-├── README.md                   # This file
-├── run_tests.py               # Legacy test runner (comprehensive integration test)
-├── test_runner.py             # New comprehensive test runner
-├── integration/               # End-to-end integration tests
-│   ├── comprehensive_test.py
-│   ├── comprehensive_test_pythonista.py
-│   ├── run_test_simulation.py
-│   ├── test_astropy_params.py
-│   ├── test_comprehensive.py
-│   ├── test_high_precision_verification.py
-│   └── test_precision_integration.py
-├── unit/                      # Unit tests for individual components
-│   ├── test_phase3_simple.py
-│   └── test_yellow_labels.py
-├── precision/                 # High-precision calculation tests
-│   ├── test_config.py
-│   ├── test_high_precision.py
-│   ├── test_phase2_functions.py
-│   └── test_phase3_functions.py
-├── legacy/                    # Legacy functionality tests
-│   └── test_mosaic_integration.py
-└── utilities/                 # Test utility functions (empty)
+## Check both planners with Python alone
+
+Run this from a desktop terminal. The command uses the bundled catalogs and standard library.
+
+```sh
+python3 -S tests/run_tests.py
 ```
 
-## Test Categories
+Look for **11/11 reports passed**. The checks use Milano, Vespera Passenger and the evening of 17 December 2026. They exercise single-night and multi-night reports, mosaic grouping and all seven scheduling choices. This fixed date makes the result independent of today’s sky.
 
-### Integration Tests (`integration/`)
-End-to-end tests that verify the complete system functionality:
-- **test_astropy_params.py**: Tests all major parameter combinations
-- **test_high_precision_verification.py**: Verifies high-precision calculations
-- **test_precision_integration.py**: Tests precision system integration
-- **comprehensive_test.py**: Main comprehensive integration test
+If you copied the **full source** into Pythonista or Juno, open and run [comprehensive_test_pythonista.py](integration/comprehensive_test_pythonista.py). It runs the same cases inside one interpreter. The smaller iOS distribution contains the app and omits the desktop test suite.
 
-### Unit Tests (`unit/`)
-Tests for individual components and features:
-- **test_phase3_simple.py**: Basic Phase 3 component tests
-- **test_yellow_labels.py**: Yellow label feature tests
+## Run the desktop tests
 
-### Precision Tests (`precision/`)
-Tests for high-precision astronomical calculations:
-- **test_high_precision.py**: Core high-precision calculation tests
-- **test_config.py**: Precision configuration management tests
-- **test_phase2_functions.py**: Phase 2 precision function tests
-- **test_phase3_functions.py**: Phase 3 precision function tests
+Use a fresh Python 3.10+ environment with the Europe/Rome time zone available. Install the desktop packages in that environment only. The tests use Astropy for independent reference values and Matplotlib for charts. Node.js enables the optional offline Wikipedia checks.
 
-### Legacy Tests (`legacy/`)
-Tests for legacy functionality and backwards compatibility:
-- **test_mosaic_integration.py**: Legacy mosaic integration tests
-
-## Running Tests
-
-### Quick Test (Recommended)
-```bash
-# Run the comprehensive integration test
-python tests/run_tests.py
+```sh
+python3 -m pip install -r requirements.txt
+python3 -m pytest -q -rs
 ```
 
-### Full Test Suite
-```bash
-# Run all test categories with detailed reporting
-python tests/test_runner.py
+The last lines show failures and reasons for any skipped tests. The default command searches `tests/`. This keeps historical Kivy demonstration launchers under `mobile_app/` from starting during collection. The [desktop launcher](test_runner.py) accepts the same pytest options and returns the same exit status.
+
+### Choose a smaller check
+
+| What you want to verify | Command |
+| --- | --- |
+| App and planner agreement across civil, nautical and astronomical twilight | `python3 -S tests/regression/test_frontend_consistency.py` |
+| Local evenings, daylight saving and app schedules | `python3 -S -m unittest tests.test_local_twilight tests.test_ios_night_plan` |
+| Weekly and seasonal calculations | `python3 -S -m unittest tests.test_desktop_season` |
+| Command-line options and reporting, including unknown targets | `python3 tests/integration/test_astropy_params.py` |
+| An example session at 01:30 local time | `python3 -S tests/integration/run_test_simulation.py` |
+| Compare grouping and duplicate handling | `python3 -S tests/demo/run_demo.py` |
+| Preview a four-part chart with scheduled exposures highlighted | `python3 tests/unit/test_yellow_labels.py` |
+
+The chart preview needs a graphical desktop. Faint bars mean a clear opening. A solid bar marks a scheduled exposure, and gold indicates Moon proximity. The filename comes from an older chart design.
+
+### Run the regression groups
+
+```sh
+python3 tests/regression/run_all_regression_tests.py --save-as regression-results.json
 ```
 
-### Individual Test Categories
-```bash
-# Run specific test files
-python tests/unit/test_phase3_simple.py
-python tests/integration/test_astropy_params.py
-python tests/precision/test_high_precision.py
-```
+Omit `--save-as` for terminal output only. The JSON summary includes each test’s outcome and the pytest exit code. The optional `--phase` and `--baseline` flags label the result. They do not change the test cases. You can also run the [night](regression/run_astronightplanner_tests.py), [season](regression/run_astroseasonplanner_tests.py), [mosaic](regression/run_mosaic_plots_tests.py) and [mobile](regression/run_mobile_app_tests.py) groups separately.
 
-## Test Requirements
+These entry points replace the historical scenario runner. Each group includes comparisons of real app and planner results for a fixed evening. Test settings use temporary files or explicit arguments. You do not need a separate scenario file or edits to `config.json`.
 
-Most tests run with standard Python libraries. Some precision tests require:
-- `pytest` (for advanced test features)
-- `pytz` (for timezone handling)
+## Verify the iOS build and manual
 
-## Test Results
+The [release checks](../documentation/guide/README.md) explain how to build a temporary iOS ZIP, exercise the interface with Playwright, save screenshots and verify the guide. Follow those steps on a desktop. The browser checks complement a final test on your own device, especially for opening external links and returning to the app.
 
-All tests have been verified to work correctly after the reorganization:
-- ✅ Unit tests: Working
-- ✅ Integration tests: Working  
-- ✅ Precision tests: Working (some require pytest)
-- ✅ Legacy tests: Working
-- ✅ Import paths: Fixed and verified
-- ✅ Main astronightplanner.py functionality: Preserved
+## Understand the accuracy checks
 
-## Adding New Tests
-
-When adding new tests:
-1. Choose the appropriate category directory
-2. Follow the naming convention `test_*.py`
-3. Add proper path setup for imports:
-   ```python
-   import sys
-   import os
-   # Add astropy root directory to path
-   sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-   ```
-4. Update the test runner if needed
-
-## Migration Notes
-
-This test suite was reorganized from scattered test files throughout the repository:
-- All test files moved from root/utilities/legacy/wrappers to organized subdirectories
-- Import paths updated for new structure
-- Test runners updated to work with new organization
-- All functionality preserved and verified
+See [Sun, Moon and clock changes](ASTRONOMY_ACCURACY_SUMMARY.md) and [stars and deep-sky objects](DSO_PRECISION_ACCURACY_SUMMARY.md) for the reference methods, sample results and limits of each comparison.

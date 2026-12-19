@@ -1,4 +1,10 @@
-# Reproduce the AstroScope 1.4.1 guide
+# AstroScope app manual
+
+**[Open the illustrated manual (PDF)](AstroScope_Guide.pdf)** · [Look up a task by page](../README.md) · [Install the app](../../mobile_app/README.md)
+
+The 56-page manual covers AstroScope 1.4.1. Use the contents on page 2 or the bookmarks to reach any of the 53 illustrated lessons. The iOS package includes the PDF in `documentation/guide` when it is present at build time.
+
+## Reproduce the guide on a computer
 
 The mobile app runs separately from the desktop verification tools. Keep these tools and their packages on a desktop. The iOS ZIP contains the app, its local catalogs and user documentation.
 
@@ -12,7 +18,7 @@ python3 -m playwright install chromium
 python3 tests/check_mobile_release.py --output mobile-evidence
 ```
 
-By default the command builds a temporary iOS ZIP. Use `--ios ../AstroScope_Balcony_iOS_1_4_1.zip` to test an existing trusted build instead. The environment variable `BROWSER_PATH` selects an existing Chromium executable. Run normally so Python assertions stay enabled. Install Node.js on the desktop to include the four optional offline Wikipedia tests. The browser tour always exercises the links. The browser checks run against the extracted app, using throwaway data directories. The two unittest groups run from the source with site packages disabled.
+By default the command builds a temporary iOS ZIP. Use `--ios AstroScope_Balcony_iOS.zip` to test an existing trusted build instead. The environment variable `BROWSER_PATH` selects an existing Chromium executable. Run normally so Python assertions stay enabled. Install Node.js on the desktop to include the four optional offline Wikipedia tests. The browser tour always exercises the links. The browser checks run against the extracted app, using throwaway data directories. The two unittest groups run from the source with site packages disabled.
 
 | Evidence | What it checks |
 | --- | --- |
@@ -62,7 +68,7 @@ python3 documentation/guide/build_guide.py mobile-evidence Guide.pdf Inter_400Re
 python3 documentation/guide/verify_guide.py Guide.pdf mobile-evidence
 ```
 
-The second command checks the text and embedded screenshot for every lesson, all bookmarks and internal destinations, and page bounds. The generator requires a passing suite and a named screenshot for every illustrated lesson. The explanatory numbers in `lessons.py` refer to the packaged catalogs and the example profiles for 17 December 2026. Recheck them against the captured JSON whenever the underlying data changes. The guide and screenshots omit the native app chrome.
+Use the same evidence directory for building and checking the PDF. A separate capture can differ in tap highlights or canvas pixels. The verification command checks the text and embedded screenshot for every lesson, all bookmarks and internal destinations, and page bounds. The generator requires a passing suite and a named screenshot for every illustrated lesson. The explanatory numbers in `lessons.py` refer to the packaged catalogs and the example profiles for 17 December 2026. Recheck them against the captured JSON whenever the underlying data changes. The screenshots show the planner inside the host window. After reviewing the output, replace `documentation/guide/AstroScope_Guide.pdf` with the verified PDF, rebuild the iOS ZIP and test the final archive.
 
 ## Confirm on hardware
 

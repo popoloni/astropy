@@ -57,3 +57,4 @@ local_config.json
 /observatory.*.tmp
 /astroscope-display.json
 /mobile-evidence/
+/AstroScope_Balcony_iOS.zip
