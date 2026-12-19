@@ -37,7 +37,7 @@ def plot_weekly_analysis(weekly_results, period_desc="analysis period"):
     2. Moon-free objects by week (bar chart)
     3. Mosaic opportunities by week (bar chart)
     4. Weekly astrophotography scores (bar chart with best week highlighted)
-    5. Moon phase throughout weeks (line plot)
+    5. Moon illumination at dusk (line plot)
     6. Object distribution with config compliance (grouped bar chart)
     
     Args:
@@ -92,12 +92,6 @@ def plot_weekly_analysis(weekly_results, period_desc="analysis period"):
     ax2.set_title('Moon-Free Objects by Week', fontsize=DESKTOP_FONT_SIZE, fontweight='bold')
     ax2.grid(True, alpha=0.3)
     
-    # Add value labels on bars
-    for bar, count in zip(bars2, moon_free_counts):
-        height = bar.get_height()
-        ax2.text(bar.get_x() + bar.get_width()/2., height + 0.5,
-                f'{count}', ha='center', va='bottom', fontsize=DESKTOP_LABEL_SIZE-1)
-    
     # Plot 3: Mosaic opportunities
     ax3 = axes[0, 2]
     bars3 = ax3.bar(weeks, mosaic_counts, alpha=0.7, color='orange',
@@ -107,11 +101,16 @@ def plot_weekly_analysis(weekly_results, period_desc="analysis period"):
     ax3.set_title('Mosaic Opportunities by Week', fontsize=DESKTOP_FONT_SIZE, fontweight='bold')
     ax3.grid(True, alpha=0.3)
     
-    # Add value labels on bars
-    for bar, count in zip(bars3, mosaic_counts):
-        height = bar.get_height()
-        ax3.text(bar.get_x() + bar.get_width()/2., height + 0.1,
-                f'{count}', ha='center', va='bottom', fontsize=DESKTOP_LABEL_SIZE-1)
+    for ax, bars, counts in ((ax2, bars2, moon_free_counts), (ax3, bars3, mosaic_counts)):
+        ax.set_ylim(0, max(1, max(counts) * 1.1))
+        if not any(counts):
+            message = 'No Moon-free targets' if ax is ax2 else 'No qualifying mosaic groups'
+            ax.text(.5, .5, message, transform=ax.transAxes, ha='center', va='center')
+        elif len(weeks) <= 14:
+            for bar, count in zip(bars, counts):
+                ax.annotate(str(count), (bar.get_x() + bar.get_width()/2, count),
+                            xytext=(0, 3), textcoords='offset points', ha='center',
+                            fontsize=DESKTOP_LABEL_SIZE-1)
     
     # Plot 4: Week scores
     ax4 = axes[1, 0]
@@ -129,28 +128,21 @@ def plot_weekly_analysis(weekly_results, period_desc="analysis period"):
         score_bars[best_week_idx].set_color('gold')
         score_bars[best_week_idx].set_edgecolor('darkgoldenrod')
         
-        # Add annotation for best week
-        best_score = scores[best_week_idx]
-        ax4.annotate(f'Best Week\n{best_score:.1f}', 
-                    xy=(best_week, best_score), 
-                    xytext=(best_week, best_score + max(scores) * 0.1),
-                    ha='center', va='bottom',
-                    fontsize=DESKTOP_LABEL_SIZE-1, fontweight='bold',
-                    arrowprops=dict(arrowstyle='->', color='darkgoldenrod', lw=1.5))
-    
-    # Plot 5: Moon phase throughout weeks
+        ax4.set_ylim(0, max(1, max(scores) * 1.16))
+        ax4.legend([score_bars[best_week_idx]],
+                   [f'Best week {best_week} · {scores[best_week_idx]:.1f}'],
+                   loc='upper center', fontsize=DESKTOP_LABEL_SIZE-1)
+
+    # Plot the same illumination as the report. Interpolating a phase cycle
+    # across its 100% to 0% wrap would suggest a full Moon at new Moon.
     ax5 = axes[1, 1]
-    moon_phases = [weekly_results[w]['moon_phase'] * 100 for w in weeks]
-    line = ax5.plot(weeks, moon_phases, 'o-', color='blue', linewidth=2, 
+    ax5.plot(weeks, moon_illuminations, 'o-', color='blue', linewidth=2,
                    markersize=8, markerfacecolor='lightblue', 
                    markeredgecolor='darkblue', markeredgewidth=1)
     ax5.set_xlabel('Week Number', fontsize=DESKTOP_LABEL_SIZE)
-    ax5.set_ylabel('Moon Phase (%)', fontsize=DESKTOP_LABEL_SIZE)
-    ax5.set_title('Moon Phase by Week', fontsize=DESKTOP_FONT_SIZE, fontweight='bold')
+    ax5.set_ylabel('Illuminated fraction (%)', fontsize=DESKTOP_LABEL_SIZE)
+    ax5.set_title('Moon Illumination at Dusk', fontsize=DESKTOP_FONT_SIZE, fontweight='bold')
     ax5.grid(True, alpha=0.3)
-    ax5.axhline(y=50, color='red', linestyle='--', alpha=0.7, linewidth=2, label='Full Moon')
-    ax5.axhline(y=0, color='black', linestyle='--', alpha=0.7, linewidth=2, label='New Moon')
-    ax5.legend(fontsize=DESKTOP_LABEL_SIZE-1)
     ax5.set_ylim(-5, 105)
     
     # Plot 6: Objects distribution with config compliance
@@ -169,9 +161,14 @@ def plot_weekly_analysis(weekly_results, period_desc="analysis period"):
     ax6.set_xlabel('Week Number', fontsize=DESKTOP_LABEL_SIZE)
     ax6.set_ylabel('Object Count', fontsize=DESKTOP_LABEL_SIZE)
     ax6.set_title('Object Distribution by Week', fontsize=DESKTOP_FONT_SIZE, fontweight='bold')
-    ax6.set_xticks(x)
-    ax6.set_xticklabels([str(w) for w in weeks])
-    ax6.legend(fontsize=DESKTOP_LABEL_SIZE-1)
+    # Use integer week labels without crowding the full-year chart.
+    step = (len(weeks) + 13) // 14
+    for ax in (ax1, ax2, ax3, ax4, ax5):
+        ax.set_xticks(weeks[::step])
+    ax6.set_xticks(x[::step])
+    ax6.set_xticklabels([str(w) for w in weeks[::step]])
+    ax6.set_ylim(0, max(1, max(config_compliant + moon_free_counts + moon_affected_counts) * 1.17))
+    ax6.legend(loc='upper center', ncol=3, fontsize=DESKTOP_LABEL_SIZE-1)
     ax6.grid(True, alpha=0.3)
     
     # Adjust layout and spacing
@@ -451,4 +448,4 @@ def create_weekly_summary_table_plot(weekly_results, period_desc="analysis perio
     plt.title(f'Weekly Analysis Summary Table - {period_desc.title()}', 
              fontsize=DESKTOP_TITLE_SIZE, fontweight='bold', pad=20)
     
-    return fig 
+    return fig
