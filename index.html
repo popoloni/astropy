@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>AstroScope — Astrophotography planner for iPhone and iPad</title>
+  <meta name="description" content="Plan your night of deep-sky photography around the view from your balcony. Check target visibility, framing, and exposure. Free AstroScope 1.4.1 download for Pythonista and Juno.">
+  <meta name="theme-color" content="#03060b">
+  <link rel="canonical" href="https://popoloni.github.io/astropy/">
+  <meta property="og:title" content="AstroScope — The night sky, right on time.">
+  <meta property="og:description" content="Find your clearest view of the night sky. Plan your next shot on iPhone or iPad.">
+  <meta property="og:url" content="https://popoloni.github.io/astropy/">
+  <meta property="og:image" content="https://popoloni.github.io/astropy/assets/sky.webp">
+  <meta property="og:image:alt" content="The Milky Way rising over an alpine lake">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="preload" href="assets/sky.webp" as="image">
+  <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  </svg>
+  <a class="skip" href="#overview">Skip to content</a>
+  <header>
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="#overview"><img src="assets/icon.svg" width="30" height="30" alt="">AstroScope</a>
+      <button id="menu" aria-label="Navigation menu" aria-controls="links" aria-expanded="false"><span></span><span></span></button>
+      <div id="links">
+        <a href="#overview" aria-current="location">Overview</a>
+        <a href="#features">Features</a>
+        <a href="#telescopes">Telescopes</a>
+        <a href="downloads/AstroScope-Guide-1.4.1.pdf" target="_blank" rel="noopener">User guide <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+      <a class="pill small" href="#download">Download</a>
+    </nav>
+  </header>
+  <main>
+    <section id="overview" aria-labelledby="headline">
+      <div class="wrap hero">
+        <div class="pitch">
+          <h1 id="headline">The night sky,<br><span>right on time.</span></h1>
+          <p>AstroScope shows you what’s visible from your balcony, when to shoot and how long to expose.</p>
+          <div class="actions">
+            <a class="pill" href="downloads/AstroScope-Balcony-1.4.1-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
+            <a class="text-link" href="#features">Explore features <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
+          </div>
+          <small>For iPhone and iPad · Requires Pythonista 3.4 or Juno 5</small>
+        </div>
+        <div class="phone">
+          <div class="glass">
+            <div class="status" aria-hidden="true">
+              <b>19:45</b><i></i>
+              <svg viewBox="0 0 64 13" fill="currentColor">
+                <path d="M1 8h3v4H1zm4.5-2h3v6h-3zM10 4h3v8h-3zm4.5-3h3v11h-3z"/>
+                <path d="M21 4a12 12 0 0 1 17 0l-1.8 1.8a9.5 9.5 0 0 0-13.4 0zM24 7a7.8 7.8 0 0 1 11 0l-1.8 1.8a5.2 5.2 0 0 0-7.4 0zm2.9 2.9a3.7 3.7 0 0 1 5.2 0l-2.6 2.7z"/>
+                <rect x="41" y="1.5" width="20" height="10" rx="3" stroke="currentColor" fill="none" opacity=".7"/>
+                <rect x="42.5" y="3" width="17" height="7" rx="1.7"/><rect x="62" y="5" width="1.5" height="3" rx=".8"/>
+              </svg>
+            </div>
+            <img src="assets/phone.webp" alt="AstroScope sky map with the Pleiades inside the clear opening of a balcony in Milano at 19:45" width="860" height="1668" fetchpriority="high">
+            <div class="gesture" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="features" class="wrap section" aria-labelledby="tour-title">
+      <p class="kicker">Features</p>
+      <h2 id="tour-title">From dusk to your last frame.</h2>
+      <div class="tour">
+        <a class="tablet" id="preview" href="assets/balcony.webp" aria-label="Enlarge the selected app screenshot" target="_blank" rel="noopener">
+          <img id="shot" src="assets/balcony.webp" alt="Balcony controls for altitude and azimuth in Milano" width="1680" height="1229" loading="lazy">
+          <span aria-hidden="true"><svg class="icon"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></svg></span>
+        </a>
+        <div class="steps">
+          <details open data-shot="balcony" data-alt="Balcony controls for altitude and azimuth in Milano">
+            <summary>Map your balcony</summary>
+            <p>Measure from your lens or trace an opening on a calibrated photo. See where the walls, railing and ceiling cut into your view.</p>
+          </details>
+          <details data-shot="targets" data-alt="Targets sorted by first visibility, with clear intervals and moonlight marked on the timeline">
+            <summary>Pick a target</summary>
+            <p>Sort by first visibility or compare uninterrupted windows. Each bar shows when a target clears your opening in local time, including daylight saving.</p>
+          </details>
+          <details data-shot="sweep" data-alt="Sky map comparing a single frame with the mosaic around M45 and NGC 1435">
+            <summary>Frame the shot</summary>
+            <p>Zoom to your camera’s field of view. For a larger subject, preview the mosaic and check how many overlapping panels you’ll need.</p>
+          </details>
+          <details data-shot="tracks" data-alt="Altitude chart showing the Pleiades mosaic rising as the Moon sets">
+            <summary>Follow the Moon</summary>
+            <p>Compare the altitude of your target with the Moon’s path. Amber marks periods when moonlight could wash out faint detail.</p>
+          </details>
+          <details data-shot="schedule" data-alt="A night schedule with start times, exposure estimates and frame counts">
+            <summary>Plan your exposures</summary>
+            <p>Estimate integration time from sky brightness, moonlight, filter and gain. Fit exposures into clear intervals and log usable minutes across nights.</p>
+          </details>
+          <details data-shot="red" data-alt="The same sky in the app’s red night mode">
+            <summary>Switch to red light</summary>
+            <p>Dim the map and controls for a night outside. The planner works offline, so you can keep exploring far from a signal.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section id="telescopes" aria-labelledby="scope-title">
+      <div class="wrap section compare">
+        <div class="scope-copy">
+          <p class="kicker">Telescopes</p>
+          <h2 id="scope-title">What fits in <br>one frame?</h2>
+          <p class="intro">Try the nine telescope profiles. Compare each camera’s field of view against a 0.5° Moon at the same scale.</p>
+          <label for="scope">Telescope model</label>
+          <div class="selector">
+            <select id="scope">
+              <optgroup label="Vaonis">
+                <option data-width="2.4" data-height="1.8">Vespera Passenger</option>
+                <option data-width="1.6" data-height="0.9">Vespera I</option>
+                <option data-width="2.5" data-height="1.4">Vespera II</option>
+                <option data-width="1.6" data-height="1.6">Vespera Pro</option>
+              </optgroup>
+              <optgroup label="ZWO">
+                <option data-width="0.73" data-height="1.29" data-eq>Seestar S50</option>
+                <option data-width="1.20618" data-height="2.14415" data-eq>Seestar S30</option>
+              </optgroup>
+              <optgroup label="DwarfLab">
+                <option data-width="3.24253" data-height="1.82426" data-eq>Dwarf II</option>
+                <option data-width="2.94613" data-height="1.65745" data-eq>Dwarf 3</option>
+                <option data-width="2.13544" data-height="1.20128" data-eq>Dwarf Mini</option>
+              </optgroup>
+            </select>
+            <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg>
+          </div>
+          <output for="scope" id="specs" aria-live="polite">2.4° × 1.8° &nbsp;·&nbsp; Alt/Az</output>
+        </div>
+        <figure>
+          <div class="viewfinder" aria-hidden="true">
+            <div class="frame"></div>
+            <div class="moon"></div>
+          </div>
+          <figcaption>Single frame <span>·</span> Moon shown for scale</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section class="section wrap" id="download" aria-labelledby="get-title">
+      <img src="assets/icon.svg" alt="" width="58" height="58">
+      <h2 id="get-title">Get AstroScope.</h2>
+      <p class="intro">The planner is free. On iPhone and iPad, you’ll need <strong>Pythonista 3.4</strong> or <strong>Juno 5</strong> separately. No additional Python packages are required.</p>
+      <div class="actions">
+        <a class="pill" href="downloads/AstroScope-Balcony-1.4.1-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
+        <a class="text-link" href="downloads/AstroScope-Guide-1.4.1.pdf" target="_blank" rel="noopener">User guide (PDF) <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+      </div>
+      <small>AstroScope Balcony 1.4.1 &nbsp;·&nbsp; ZIP, 10.4 MB &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.1-iOS.zip.sha256" download>SHA-256</a></small>
+      <div class="instructions">
+        <h3>Getting started</h3>
+        <p>Unzip the download in Files. Keep the entire <code>AstroScope_Balcony</code> folder together and let any cloud files finish downloading.</p>
+        <details>
+          <summary>Open in Pythonista 3.4</summary>
+          <p>Copy the folder into Pythonista’s files. Open <code>mobile_app/main.py</code> and tap Run. Leave the script running while you plan.</p>
+        </details>
+        <details>
+          <summary>Open in Juno 5</summary>
+          <p>Open the folder containing <code>config.json</code> as a project. Choose <code>mobile_app/main.py</code> as the script target, run it and open <strong>Output → Browser</strong>. Leave the script running.</p>
+        </details>
+        <details>
+          <summary>Plan your first night</summary>
+          <p>Start in <strong>Setup</strong>. Change the Milano and Vespera Passenger defaults to your site and equipment, then tap <strong>View updated night</strong>. In <strong>Balcony</strong>, measure your opening and tap <strong>Apply &amp; replan</strong>. Choose an object in <strong>Targets</strong> to see it on the map.</p>
+          <p>AstroScope calculates a plan. Use your telescope’s own app for alignment, pointing and capture.</p>
+        </details>
+        <details>
+          <summary>Update an existing installation</summary>
+          <p>Stop the old script and keep its folder as a backup. Extract the new version separately. Copy <code>observatory.json</code> and <code>astroscope-display.json</code>, if present, next to the new <code>config.json</code>. Reapply any custom sites using the same IDs to retain your history.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>AstroScope by Enrico Papalini</span>
+      <div><a href="https://github.com/popoloni/astropy">GitHub <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+      <a href="https://github.com/popoloni/astropy/tree/125de945d34bd0d7fc50925e7b026089b3533f0d">Source 1.4.1</a>
+      <a href="#overview">Back to top ↑</a></div>
+    </div>
+  </footer>
+</body>
+</html>
