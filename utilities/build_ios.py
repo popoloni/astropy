@@ -18,6 +18,10 @@ def files():
         yield 'mobile_app/' + item
     for name in ('BALCONY', 'IMAGING', 'INSTRUMENTS', 'PHOTO', 'EXPOSURE', 'GAIN_FILTER_SOURCES', 'MOON_SKY'):
         yield 'documentation/' + name + '.md'
+    # A fresh manual can itself be generated from a test ZIP before it exists.
+    manual = 'documentation/guide/AstroScope_Guide.pdf'
+    if (ROOT / manual).is_file():
+        yield manual
     for folder in ('config','catalogs','astronomy','models','analysis'):
         for file in (ROOT / folder).rglob('*.py'):
             if '__pycache__' not in file.parts:

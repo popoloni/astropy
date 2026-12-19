@@ -1,6 +1,11 @@
 import json
-import math
-from datetime import datetime
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from catalogs.json_catalog import calculate_ideal_date_from_ra
 
 def ra_to_hrs(ra):
     ra = ra * 24 / 360
@@ -15,20 +20,9 @@ def dec_to_deg(dec):
     return f"{sign}{abs(degrees):02d}° {minutes:02d}'"
 
 def calculate_ideal_date(ra):
-    month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
-    days_in_year = 365
-    
-    days = (ra / 360) * days_in_year
-    target_day = days + 80  # March 21 is day 80
-    
-    month = 1
-    while target_day > month_days[month-1]:
-        target_day -= month_days[month-1]
-        month += 1
-        if month > 12:
-            month = 1
-    
-    return f"{int(target_day):02d}-{datetime.strptime(str(month), '%m').strftime('%b')}"
+    """Use the planner's approximate season of midnight transit."""
+    return calculate_ideal_date_from_ra(ra)
+
 
 def get_object_type(category):
     type_mapping = {

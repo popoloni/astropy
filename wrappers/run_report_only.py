@@ -1,44 +1,17 @@
 #!/usr/bin/env python3
-"""
-Report Only Wrapper for Pythonista
-===================================
-Generates text-only observation reports without plots.
-Perfect for quick checks on mobile devices.
-"""
-
+"""Print a report without creating charts."""
+from pathlib import Path
 import sys
-import os
 
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-def main():
-    """Run report-only analysis."""
-    print("📊 OBSERVATION REPORT ONLY")
-    print("=" * 30)
-    print("Generating text report without plots...")
-    print()
-    
-    try:
-        # Import astropy after setting up path
-        import astronightplanner
-        
-        # Set up arguments for report-only mode
-        original_argv = sys.argv.copy()
-        sys.argv = ['astronightplanner.py', '--report-only']
-        
-        # Run the main astropy function
-        astronightplanner.main()
-        
-        # Restore original argv
-        sys.argv = original_argv
-        
-        print("\n✅ Report completed successfully!")
-        
-    except Exception as e:
-        print(f"\n❌ Error: {e}")
-        import traceback
-        traceback.print_exc()
+import astronightplanner
 
-if __name__ == "__main__":
-    main() 
+
+def main(argv=()):
+    return astronightplanner.main(['--report-only', *argv])
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

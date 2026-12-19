@@ -1,45 +1,17 @@
 #!/usr/bin/env python3
-"""
-Full Plots Wrapper for Pythonista
-==================================
-Complete observation planner with trajectory plots and visibility charts.
-Includes yellow labels for scheduled objects.
-"""
-
+"""Run the single-night planner with its normal charts."""
+from pathlib import Path
 import sys
-import os
 
-# Add parent directory to path for imports
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-def main():
-    """Run full analysis with plots."""
-    print("📊 FULL OBSERVATION PLANNER")
-    print("=" * 35)
-    print("Generating complete report with plots...")
-    print("⭐ Includes yellow labels for scheduled objects")
-    print()
-    
-    try:
-        # Import astropy after setting up path
-        import astronightplanner
-        
-        # Set up arguments for full mode (default behavior)
-        original_argv = sys.argv.copy()
-        sys.argv = ['astronightplanner.py']
-        
-        # Run the main astropy function
-        astronightplanner.main()
-        
-        # Restore original argv
-        sys.argv = original_argv
-        
-        print("\n✅ Full analysis completed successfully!")
-        
-    except Exception as e:
-        print(f"\n❌ Error: {e}")
-        import traceback
-        traceback.print_exc()
+import astronightplanner
 
-if __name__ == "__main__":
-    main() 
+
+def main(argv=()):
+    return astronightplanner.main([*argv])
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

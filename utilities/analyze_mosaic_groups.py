@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Command-line report for the planner's configured mosaic field."""
 
+import argparse
+from datetime import date
 import math
 import os
 import sys
@@ -12,11 +14,9 @@ from analysis.mosaic_analysis import (
     analyze_object_groups, calculate_angular_separation, can_objects_fit_in_mosaic,
     objects_visible_simultaneously,
 )
-from astronomy import calculate_visibility_duration, filter_visible_objects, get_local_timezone
-from catalogs import get_objects_from_catalog
+from astronomy import calculate_visibility_duration
 from config import settings
 from models.mosaic_groups import mosaic_bounds
-from utilities.time_sim import get_current_datetime
 
 
 def can_fit_in_mosaic(objects_list):
@@ -72,16 +72,33 @@ def print_group_analysis(groups):
         print()
 
 
-def main():
-    """Report simultaneous windows for the current or upcoming night."""
-    from astronomy.celestial import observing_night
+def main(argv=None):
+    """Report simultaneous windows with the planner's field and balcony checks."""
+    from analysis.night_plan import build_night_plan
+    from astronomy.celestial import NoSolarEventError, TWILIGHT_ALTITUDES
+    from config.session import DEFAULTS, SITES, SCOPES, selection
 
-    start_time, end_time = observing_night(get_current_datetime(get_local_timezone()))
-    print(f"Mosaic field: {settings.MOSAIC_FOV_WIDTH:g}° × {settings.MOSAIC_FOV_HEIGHT:g}°")
-    print(f"Night: {start_time:%Y-%m-%d %H:%M %Z} – {end_time:%Y-%m-%d %H:%M %Z}")
-    objects = get_objects_from_catalog()
-    visible, _ = filter_visible_objects(objects, start_time, end_time, exclude_insufficient=False)
-    print_group_analysis(analyze_object_groups(visible, start_time, end_time))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--date', type=date.fromisoformat, help='Local evening (YYYY-MM-DD)')
+    parser.add_argument('--location', choices=SITES, default=DEFAULTS['location'])
+    parser.add_argument('--scope', choices=SCOPES, default=DEFAULTS['scope'])
+    parser.add_argument('--mount', choices=['altaz', 'eq'], default='altaz')
+    parser.add_argument('--twilight', choices=TWILIGHT_ALTITUDES, default=DEFAULTS['twilight'])
+    args = parser.parse_args(argv)
+    try:
+        with selection(vars(args), active=True):
+            print(f"{settings.DEFAULT_LOCATION['name']} · {settings.SCOPE_NAME} · {args.mount}")
+            if not settings.MOSAIC_ENABLED:
+                print("Mosaics are unavailable for this setup.")
+                if SCOPES[args.scope].get('mosaic_requires_eq'):
+                    print("Use --mount eq for an equatorially mounted telescope.")
+                return
+            plan = build_night_plan(args.date, mosaic_only=True, use_margins=False)
+            print(f"Mosaic field: {settings.MOSAIC_FOV_WIDTH:g}° × {settings.MOSAIC_FOV_HEIGHT:g}°")
+            print(f"Night: {plan.start:%Y-%m-%d %H:%M %Z} – {plan.end:%Y-%m-%d %H:%M %Z}")
+            print_group_analysis([(group.objects, group.overlap_periods) for group in plan.groups])
+    except (ValueError, NoSolarEventError) as error:
+        parser.error(str(error))
 
 
 if __name__ == "__main__":
