@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AstroScope — Astrophotography planner for iPhone and iPad</title>
-  <meta name="description" content="Plan your night of deep-sky photography around the view from your balcony. Check target visibility, framing, and exposure. Free AstroScope 1.4.2 download for Pythonista and Juno.">
+  <meta name="description" content="Plan your night of deep-sky photography around the view from your balcony. Check target visibility, framing, and exposure. Install AstroScope 1.4.2 with an iCloud shortcut for Pythonista or download the ZIP for Juno.">
   <meta name="theme-color" content="#03060b">
   <link rel="canonical" href="https://popoloni.github.io/astropy/">
   <meta property="og:title" content="AstroScope — The night sky, right on time.">
@@ -21,7 +21,7 @@
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-4"/></symbol>
+    <symbol id="cloud" viewBox="0 0 24 24"><path d="M5 17a4.5 4.5 0 0 1 0-8.5 7 7 0 0 1 13.6 1A4 4 0 0 1 19 17M12 11v10m-4-4 4 4 4-4"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
     <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
   </svg>
@@ -46,10 +46,10 @@
           <h1 id="headline">The night sky,<br><span>right on time.</span></h1>
           <p>AstroScope shows you what’s visible from your balcony, when to shoot and how long to expose.</p>
           <div class="actions">
-            <a class="pill" href="downloads/AstroScope-Balcony-1.4.2-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
-            <a class="text-link" href="#features">Explore features <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
+            <a class="pill" href="https://www.icloud.com/shortcuts/d81706f8112d4c5aa6707a621738e9f7" aria-label="Install AstroScope via the Starscope shortcut on iCloud"><svg class="icon" aria-hidden="true"><use href="#cloud"/></svg>Install AstroScope</a>
+            <a class="text-link" href="#features">Features <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
           </div>
-          <small>For iPhone and iPad · Requires Pythonista 3.4 or Juno 5</small>
+          <small>The “Starscope” shortcut requires <a href="https://apps.apple.com/app/pythonista-3/id1085978097"><u>Pythonista&nbsp;3.4</u></a><br><a href="#download"><u>iPhone &amp; iPad setup · ZIP for Pythonista or Juno 5</u></a></small>
         </div>
         <div class="phone">
           <div class="glass">
@@ -149,21 +149,28 @@
     <section class="section wrap" id="download" aria-labelledby="get-title">
       <img src="assets/icon.svg" alt="" width="58" height="58">
       <h2 id="get-title">Get AstroScope.</h2>
-      <p class="intro">The planner is free. On iPhone and iPad, you’ll need <strong>Pythonista 3.4</strong> or <strong>Juno 5</strong> separately. No additional Python packages are required.</p>
+      <p class="intro">AstroScope is free. The shortcut requires <strong><a href="https://apps.apple.com/app/pythonista-3/id1085978097"><u>Pythonista&nbsp;3.4</u></a></strong>, a separate paid app. On iCloud, look for <strong>Starscope</strong>. Run it once while online to install AstroScope. For <strong>Juno&nbsp;5</strong>, use the ZIP below.</p>
       <div class="actions">
-        <a class="pill" href="downloads/AstroScope-Balcony-1.4.2-iOS.zip" download><svg class="icon" aria-hidden="true"><use href="#down"/></svg>Download free</a>
+        <a class="pill" href="https://www.icloud.com/shortcuts/d81706f8112d4c5aa6707a621738e9f7"><svg class="icon" aria-hidden="true"><use href="#cloud"/></svg>Get iCloud shortcut</a>
         <a class="text-link" href="downloads/AstroScope-Guide-1.4.2.pdf" target="_blank" rel="noopener">User guide (PDF) <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
       </div>
-      <small>AstroScope Balcony 1.4.2 &nbsp;·&nbsp; ZIP, 10.7 MB &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.2-iOS.zip.sha256" download>SHA-256</a></small>
+      <small>AstroScope 1.4.2 &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.2-iOS.zip" download>Download&nbsp;ZIP&nbsp;(10.7&nbsp;MB)</a> &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.2-iOS.zip.sha256" download>SHA-256</a></small>
       <div class="instructions">
         <h3>Getting started</h3>
-        <p>Unzip the download in Files. Keep the entire <code>AstroScope_Balcony</code> folder together and let any cloud files finish downloading.</p>
+        <p>Choose the iCloud shortcut for Pythonista or follow the manual setup steps for your app.</p>
         <details>
-          <summary>Open in Pythonista 3.4</summary>
-          <p>Copy the folder into Pythonista’s files. Open <code>mobile_app/main.py</code> and tap Run. Leave the script running while you plan.</p>
+          <summary>Install with Shortcuts on iPhone or iPad</summary>
+          <p>Tap <strong>Get iCloud shortcut</strong> above. Choose <strong>Get Shortcut</strong> and confirm <strong>Add Shortcut</strong>. In Shortcuts, tap <strong>Starscope</strong> to open AstroScope in Pythonista.</p>
+          <p>To add an icon, tap <strong>…</strong> on the shortcut, open <strong>Details</strong> and select <strong>Add to Home Screen</strong>. Name the icon <strong>AstroScope</strong> and tap <strong>Add</strong>.</p>
+          <p>The shortcut can reuse a matching <code>AstroScope_Balcony</code> folder in Pythonista’s local documents. A fresh installation goes into <code>AstroScopeApps/AstroScope_1_4_2</code>. If your observing spots are in another folder, see the update instructions below.</p>
         </details>
         <details>
-          <summary>Open in Juno 5</summary>
+          <summary>Install manually in Pythonista 3.4</summary>
+          <p>Unzip the download in Files. Copy the entire <code>AstroScope_Balcony</code> folder into Pythonista’s files. Open <code>mobile_app/main.py</code> and tap Run. Leave the script running while you plan.</p>
+        </details>
+        <details>
+          <summary>Install manually in Juno 5</summary>
+          <p>Unzip the download in Files. Keep the <code>AstroScope_Balcony</code> folder together and wait for any cloud files to finish downloading.</p>
           <p>Open the folder containing <code>config.json</code> as a project. Choose <code>mobile_app/main.py</code> as the script target, run it and open <strong>Output → Browser</strong>. Leave the script running.</p>
         </details>
         <details>
