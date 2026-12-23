@@ -21,12 +21,12 @@ from astronomy.time_utils import as_utc, utc_to_local
 from config import settings
 from config.session import (SCOPES, SITES, DEFAULTS, DEFAULT_SCOPE, selection as _selection,
                             update_setup, number)
-from analysis import night_plan
+from analysis import night_plan, plan_export
 from astronomy.calibration import fit_profile, direction
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = ('planner.js', 'wiki.js', 'sky.js', 'photo.js', 'balcony.js', 'charts.js', 'field.js',
-           'observatories.js', 'tz.js', 'geolocation.js')
+           'night_files.js', 'observatories.js', 'tz.js', 'geolocation.js')
 # The CLI can keep its own defaults (including an EQ-capable telescope).
 # Also support an old config.json that predates the two iOS settings.
 _mobile = settings.CONFIG.get('ios', {})
@@ -155,6 +155,11 @@ def _payload(plan, catalog, revision, record):
         report=plan.report)
 
 
+class NightResult(dict):
+    """Keep export data server-side only, with the original bounded job."""
+    snapshots = None
+
+
 def calculate(params):
     evening = date.fromisoformat(params['date']) if params.get('date') else None
     with _selection(params, active=True) as (revision, record):
@@ -162,7 +167,11 @@ def calculate(params):
         plan = build_night_plan(
             evening, objects=catalog, use_margins=False, mosaic=settings.MOSAIC_ENABLED,
             multi_night=settings.IMAGING['multi_night'], no_duplicates=params.get('dedup', '1') == '1')
-        return _payload(plan, catalog, revision, record)
+        result = NightResult(_payload(plan, catalog, revision, record))
+        if settings.DEFAULT_SCOPE_ID in (plan_export.MINI, plan_export.PASSENGER):
+            result.snapshots = plan_export.freeze(plan, revision)
+            result.site = (settings.LATITUDE, settings.LONGITUDE, settings.DEFAULT_LOCATION['name'])
+        return result
 
 
 def pick_photo():
@@ -316,7 +325,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             actions = ('edit', 'display', 'preferences', 'wikipedia', 'fit', 'photo',
-                       'observatories', 'geolocation')
+                       'observatories', 'geolocation', 'night-files')
             if self.path not in (self.server.base + action for action in actions):
                 return self._send({'error':'Unknown action.'},404)
             length = int(self.headers.get('Content-Length',0))
@@ -326,6 +335,12 @@ class _Handler(BaseHTTPRequestHandler):
             body = _decode(self.rfile.read(length))
             if not isinstance(body,dict):
                 raise ValueError('Expected an object.')
+            if self.path.endswith('/night-files'):
+                try:
+                    data = self.server.transfers.handle(body, self.server.plans, _decode)
+                except (OSError, ConnectionError):
+                    raise ValueError('Check local files or Wi-Fi. After sending, verify the receipt before retrying.')
+                return self._send(data)
             if self.path.endswith('/geolocation'):
                 return self._send(geolocation.current_position() if _pythonista() else {'native': False})
             if self.path.endswith('/observatories'):
@@ -370,6 +385,8 @@ class _Handler(BaseHTTPRequestHandler):
 
 def make_server():
     server = ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
+    from mobile_app.night_files import Transfers
+    server.transfers = Transfers()
     server.plans = _PlanRequests()
     server.base = '/' + secrets.token_urlsafe(16) + '/'
     server.url = f'http://127.0.0.1:{server.server_port}{server.base}'
@@ -389,7 +406,7 @@ def run():
             worker.start()
             try:
                 view = ui.WebView()
-                view.name = 'AstroScope 1.4.2'
+                view.name = 'AstroScope 1.5.0 beta 1'
                 view.background_color = '#000000'
                 view.load_url(server.url)
                 # Keep the host close button and avoid the bright title strip.

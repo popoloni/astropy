@@ -13,12 +13,15 @@ DESKTOP = {'astropy', 'astroplan', 'ephem', 'erfa', 'scipy', 'numpy', 'skyfield'
 def files():
     yield from ('config.json', 'scope_data.json', 'utilities/__init__.py', 'utilities/time_sim.py')
     for item in ('main.py', 'ios_app.py', 'preferences.py', 'wiki.js', '__init__.py', 'requirements.txt', 'README.md',
+                 'night_files.py', 'night_files.js', 'dwarf_wire.py', 'dwarf_transfer.py',
                  'planner.html', 'planner.js', 'field.js', 'sky.js', 'charts.js',
                  'balcony.js', 'photo.js', 'observatories.js', 'geolocation.js', 'geolocation.py',
                  'tz.js', 'tz-LICENSE.txt'):
         yield 'mobile_app/' + item
     for name in ('BALCONY', 'IMAGING', 'INSTRUMENTS', 'PHOTO', 'EXPOSURE', 'GAIN_FILTER_SOURCES', 'MOON_SKY'):
         yield 'documentation/' + name + '.md'
+    for guide in ('README.md', 'importazione-ios-telescopi.md', 'piani-notturni.md'):
+        yield 'documentation/night-plans/' + guide
     # A fresh manual can itself be generated from a test ZIP before it exists.
     manual = 'documentation/guide/AstroScope_Guide.pdf'
     if (ROOT / manual).is_file():

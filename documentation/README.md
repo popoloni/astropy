@@ -1,5 +1,7 @@
 # AstroScope documentation
 
+[1.5.0 beta 1: night files, device checks and field procedures](night-plans/README.md)
+
 **[Read the illustrated app manual](guide/AstroScope_Guide.pdf)** · [iPhone and iPad guides](mobile-app/README.md) · [Run the scripts](user-guides/QUICK_START.md)
 
 Start with the [AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) or [visit the website](https://popoloni.github.io/astropy/). For a first session, choose a location, balcony and tripod position in **Setup → Observatories**, select your equipment and measure the clear area in **Balcony**. A target's centre can be visible while part of the frame is already behind a wall.

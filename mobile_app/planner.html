@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081322">
-<title>AstroScope 1.4.2 · Night planner</title>
+<title>AstroScope 1.5.0 beta 1 · Night planner</title>
 <style>
 :root {
   color-scheme: dark;
@@ -85,6 +85,16 @@ nav [aria-pressed=true] { color:var(--cyan); border-color:currentColor }
 #ruler b { display:block; font-size:10px; font-weight:400; margin-top:2px }
 .entry { border-bottom:1px solid var(--edge) }
 summary { list-style:none; padding:11px 0; font-weight:500; line-height:1.35 }
+#nightExport { margin-block:12px; padding:0 12px 8px; border:1px solid var(--edge); border-radius:12px }
+#nightExport summary { color:var(--cyan) }
+#nightExport p, #nightExport .tools { margin-block:10px }
+#bookings { max-height:30vh; overflow:auto }
+#bookings label { display:flex; gap:9px; align-items:center; min-height:44px }
+#nightText { border:1px solid var(--edge); border-radius:8px; padding:9px }
+#nightStatus { color:var(--text); user-select:text; -webkit-user-select:text }
+#nightArm { border:1px solid var(--amber); border-radius:8px; padding:10px }
+#nightArm label { display:flex; gap:10px; align-items:center }
+#sendNight { width:100%; margin-top:10px; color:var(--amber) }
 summary::-webkit-details-marker { display:none }
 summary .time { margin-left:auto; white-space:nowrap; font-size:14px; color:var(--dim) }
 summary::after { content:''; flex:none; width:7px; height:7px; border-right:2px solid var(--dim); border-bottom:2px solid var(--dim); transform:rotate(45deg); margin:0 4px 4px 2px }
@@ -321,7 +331,26 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
   <section id="schedule" hidden>
     <div class="subtabs" id="planModes"><button data-view="run" aria-pressed="true">Tonight</button><button data-view="ledger">Logbook</button><button data-view="weights">Imaging</button></div>
     <div id="runView"><label>Scheduling strategy<select id="strategy"></select></label>
-    <p id="budget"></p><div id="slots"></div></div><div id="planTools" hidden></div>
+    <p id="budget"></p>
+    <details id="nightExport" hidden>
+      <summary>Night file &amp; telescope · Beta</summary>
+      <p>Choose blocks to include. This does not change Tonight or the logbook.</p>
+      <div id="bookings"></div>
+      <div class="row tools"><button id="reviewNight">Review plan</button><button id="saveNight">Save draft</button><button id="openNight">Open saved</button></div>
+      <div id="savedNights" hidden><label>Read-only drafts<select id="nightFile"></select></label><button id="readNight">Read draft</button></div>
+      <div id="nightPreview" hidden><textarea readonly aria-label="Night sheet" id="nightText" rows="10" style="width:100%;background:transparent;color:inherit;font:inherit"></textarea>
+      <button id="copyNight">Copy sheet</button></div>
+      <p id="nightHelp"></p>
+      <div id="deviceTools" hidden>
+        <label>Telescope IPv4 on local Wi-Fi<input id="nightHost" autocomplete="off" placeholder="Private address"></label>
+        <div class="row tools"><button id="probeNight">Check device</button><button id="recoverNight">Verify last receipt</button></div>
+        <div id="nightArm" hidden>
+          <label><input id="nightConsent" type="checkbox"> I checked this Mini, firmware, clock, site, clear movement, power and stop control. Send site coordinates and schedule real capture.</label>
+          <button id="sendNight" disabled>Program Mini once</button>
+        </div>
+      </div>
+      <p id="nightStatus" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+    </details><div id="slots"></div></div><div id="planTools" hidden></div>
   </section>
   <section id="report" hidden>
     <div class="row spread"><h2>Full report</h2><button id="copy">Copy report</button></div>
@@ -338,5 +367,6 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
 <script src="tz.js"></script>
 <script src="geolocation.js"></script>
 <script src="observatories.js"></script>
+<script src="night_files.js"></script>
 <script src="planner.js"></script>
 </body></html>

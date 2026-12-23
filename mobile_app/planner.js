@@ -326,6 +326,7 @@ function mounts(savedMount){
     (supported?' · Mosaic '+fieldSize(inst.mosaic_fov_deg):inst.mosaic_requires_eq?' · Switch to EQ for mosaics':' · Single frame');
 }
 function invalidate(){
+  NightFiles.reset();
   ++seq;clearTimeout(debounce);debounce=null;
   pending=null;renderedKey=null;
   Sky.stop();BalconyEditor.stop();
@@ -368,6 +369,7 @@ async function refresh(job){
     }
     const launching=!plan;
     plan=data;
+    NightFiles.job=job.id;
     $('status').hidden=true;
     render();
     if(launching&&tab==='sky'&&$('settings').hidden)revealPanel();
@@ -664,6 +666,7 @@ function schedule(){
       name=>{ledgerTarget=name;remember()});return;
   }
   const slots=plan.schedules[$('strategy').value];
+  NightFiles.show(plan, $('strategy').value, slots, request);
   const total=slots.reduce((s,w)=>s+w[1]-w[0],0);
   $('budget').textContent=slots.length+' blocks · '+secText(total*60)+' imaging · '+plan.imaging.overhead+' s setup per block · '+plan.imaging.exposure.filterLabel+' · Gain '+plan.imaging.exposure.gainLabel;
   $('slots').innerHTML=slots.length?slots.map(w=>{

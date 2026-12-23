@@ -1,0 +1,392 @@
+{
+  "nota": "Inventario statico JADX, non un file importabile. Tipi Java; nomi da modelli e annotazioni. Non stabilisce obbligatorietà, valori predefiniti o compatibilità firmware.",
+  "Singularity 1.40.7": {
+    "strumento": "PlanMyNightBody → targets[] → startTime/endTime (Unix ms) e params (StartObservationBody) oppure storeId per ripresa. exposureMicroSec in µs.",
+    "cloud": "OrionPlanMyNight → plans[] → targets[]. Date del cloud distinte dal formato strumento.",
+    "modelli": {
+      "OrionPlanMyNight": {
+        "fonte": "vaonis/sources/com/vaonis/barnard/data/api/model/planmynight/OrionPlanMyNight.java",
+        "campi": {
+          "plans": "List<OrionPlannedNight>"
+        }
+      },
+      "OrionPlannedNight": {
+        "fonte": "vaonis/sources/com/vaonis/barnard/data/api/model/planmynight/OrionPlannedNight.java",
+        "campi": {
+          "id": "UUID",
+          "profile": "int",
+          "name": "String",
+          "version": "UUID",
+          "night_date": "Date",
+          "observatory": "UUID",
+          "observatory_name": "String",
+          "targets": "List<OrionPlannedTarget>",
+          "instrument": "String",
+          "filter": "String",
+          "created_at": "Date",
+          "updated_at": "Date"
+        }
+      },
+      "OrionPlannedTarget": {
+        "fonte": "vaonis/sources/com/vaonis/barnard/data/api/model/planmynight/OrionPlannedTarget.java",
+        "campi": {
+          "plan": "UUID",
+          "object": "String",
+          "manual_target": "String",
+          "store": "String",
+          "resumable": "Boolean",
+          "right_ascension": "Float",
+          "declination": "Float",
+          "start_date": "Date",
+          "end_date": "Date",
+          "created_at": "Date",
+          "updated_at": "Date",
+          "mosaic_width": "Float",
+          "mosaic_height": "Float",
+          "rotation": "Float",
+          "target_name": "String",
+          "object_type": "String",
+          "gain": "Integer",
+          "exposure": "Integer"
+        }
+      },
+      "PlanMyNightBody": {
+        "fonte": "vaonis/sources/com/vaonis/instruments/sdk/models/body/planmynight/PlanMyNightBody.java",
+        "campi": {
+          "appVersion": "String",
+          "deviceId": "String",
+          "latitude": "double",
+          "longitude": "double",
+          "observatoryId": "String",
+          "observatoryName": "String",
+          "planId": "String",
+          "planName": "String",
+          "planVersion": "String",
+          "targets": "List<PlanMyNightTargetBody>",
+          "userId": "int"
+        }
+      },
+      "PlanMyNightTargetBody": {
+        "fonte": "vaonis/sources/com/vaonis/instruments/sdk/models/body/planmynight/PlanMyNightTargetBody.java",
+        "campi": {
+          "endTime": "long",
+          "params": "StartObservationBody",
+          "startTime": "long",
+          "storeId": "String"
+        }
+      },
+      "StartObservationBody": {
+        "fonte": "vaonis/sources/com/vaonis/instruments/sdk/models/body/StartObservationBody.java",
+        "campi": {
+          "algorithm": "StellinaObservationOperation.StellinaPointingAlgorithm",
+          "backgroundEnabled": "Boolean",
+          "backgroundPolyorder": "Double",
+          "brightZoneOffset": "StellinaObservationOperation.StellinaBrightZoneOffset",
+          "de": "Double",
+          "doStacking": "Boolean",
+          "exposureMicroSec": "Integer",
+          "gain": "Integer",
+          "hdrBackground": "HdrBackgroundBody",
+          "histogramEnabled": "Boolean",
+          "histogramHigh": "Double",
+          "histogramLow": "Double",
+          "histogramMedium": "Double",
+          "objectId": "String",
+          "objectName": "String",
+          "objectType": "String",
+          "observationType": "StellinaObservationOperation.StellinaObservationType",
+          "ra": "Double",
+          "rot": "Double",
+          "store": "StellinaObservationOperation.StellingCaptureStore",
+          "targetType": "StellinaObservationOperation.ObservationTargetType",
+          "mosaic": "MosaicBody"
+        }
+      },
+      "MosaicBody": {
+        "fonte": "vaonis/sources/com/vaonis/instruments/sdk/models/body/mosaic/MosaicBody.java",
+        "campi": {
+          "heightDegree": "float",
+          "widthDegree": "float"
+        }
+      },
+      "HdrBackgroundBody": {
+        "fonte": "vaonis/sources/com/vaonis/instruments/sdk/models/body/HdrBackgroundBody.java",
+        "campi": {
+          "curve": "int",
+          "polynomialOrder": "int",
+          "ratioParam": "double",
+          "ratioParamLocal": "double",
+          "saturation": "double",
+          "whiteMeanNoiseRatio": "double"
+        }
+      }
+    }
+  },
+  "Seestar 3.5.0": {
+    "strumento": "SetViewPlanParams → list[] di SetViewPlanTargetParams. start_min e duration_min in minuti. target_ra_dec: [AR in ore, Dec in gradi].",
+    "condivisione": "AstroPlanShareCreateBody.payload è testo JSON di PlanItem; PlanItem.payload è testo JSON di TargetItem[]. MosaicItem per la condivisione, PlanMosaic per il comando.",
+    "modelli": {
+      "SetViewPlanParams": {
+        "fonte": "zwo/sources/com/zwo/seestar/kit/cmd/SetViewPlanParams.java",
+        "campi": {
+          "list": "List<SetViewPlanTargetParams>",
+          "plan_name": "String",
+          "plan_target_af": "Boolean",
+          "update_time_seestar": "String",
+          "viewplan_gohome": "Boolean"
+        }
+      },
+      "SetViewPlanTargetParams": {
+        "fonte": "zwo/sources/com/zwo/seestar/kit/cmd/SetViewPlanTargetParams.java",
+        "campi": {
+          "ai_generated": "boolean",
+          "alias_name": "String",
+          "camera": "TargetCameraSetting",
+          "camera_mode": "String",
+          "duration_min": "int",
+          "lp_filter": "boolean",
+          "mosaic": "PlanMosaic",
+          "mount": "TargetMountSetting",
+          "second_camera": "TargetSecondCameraSetting",
+          "start_min": "int",
+          "target_id": "long",
+          "target_name": "String",
+          "target_ra_dec": "List<Double>"
+        }
+      },
+      "PlanMosaic": {
+        "fonte": "zwo/sources/com/zwo/seestar/kit/data/PlanMosaic.java",
+        "campi": {
+          "angle": "Double",
+          "scale": "Double",
+          "starMapAngle": "Double"
+        }
+      },
+      "PlanItem": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/PlanItem.java",
+        "campi": {
+          "createTime": "long",
+          "extra": "PlanItemExtra",
+          "id": "String",
+          "name": "String",
+          "operation": "String",
+          "operationTime": "long",
+          "payload": "String",
+          "recommendDurationMinute": "long"
+        }
+      },
+      "PlanItemExtra": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/PlanItemExtra.java",
+        "campi": {
+          "wideIncrementId": "int"
+        }
+      },
+      "TargetItem": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetItem.java",
+        "campi": {
+          "ai_generated": "boolean",
+          "alias_name": "String",
+          "camera": "TargetCameraSetting",
+          "camera_mode": "String",
+          "duration_min": "int",
+          "lp_filter": "boolean",
+          "mosaic": "MosaicItem",
+          "mount": "TargetMountSetting",
+          "second_camera": "TargetSecondCameraSetting",
+          "start_min": "int",
+          "target_id": "long",
+          "target_name": "String",
+          "target_ra_dec": "double[]"
+        }
+      },
+      "MosaicItem": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/MosaicItem.java",
+        "campi": {
+          "angle": "double",
+          "estimated_hours": "double",
+          "scale": "double",
+          "star_map_angle": "double"
+        }
+      },
+      "TargetCameraSetting": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetCameraSetting.java",
+        "campi": {
+          "exp_ms": "TargetCameraExpMs",
+          "stack": "TargetCameraStack"
+        }
+      },
+      "TargetCameraExpMs": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetCameraExpMs.java",
+        "campi": {
+          "stack_l": "Integer"
+        }
+      },
+      "TargetCameraStack": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetCameraStack.java",
+        "campi": {
+          "capt_type": "String"
+        }
+      },
+      "TargetSecondCameraSetting": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetSecondCameraSetting.java",
+        "campi": {
+          "exp_ms": "TargetSecondCameraExpMs",
+          "stack": "TargetSecondCameraStack"
+        }
+      },
+      "TargetSecondCameraExpMs": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetSecondCameraExpMs.java",
+        "campi": {
+          "stack_l": "Integer",
+          "stack_l_auto": "Boolean"
+        }
+      },
+      "TargetSecondCameraStack": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetSecondCameraStack.java",
+        "campi": {
+          "capt_type": "String",
+          "scene_separate": "Boolean",
+          "scene_shooting_duration_min": "Integer",
+          "wide_size_index": "Integer"
+        }
+      },
+      "TargetMountSetting": {
+        "fonte": "zwo/sources/com/zwo/seestarlib/stars/db/TargetMountSetting.java",
+        "campi": {
+          "tracking": "Boolean"
+        }
+      },
+      "AstroPlanShareCreateBody": {
+        "fonte": "zwo/sources/com/zwo/kit/data/AstroPlanShareCreateBody.java",
+        "campi": {
+          "metadata": "AstroPlanShareMetadata",
+          "payload": "String"
+        }
+      },
+      "AstroPlanShareMetadata": {
+        "fonte": "zwo/sources/com/zwo/kit/data/AstroPlanShareMetadata.java",
+        "campi": {
+          "planName": "String",
+          "shootingDurationMinutes": "int",
+          "targetCount": "int"
+        }
+      }
+    }
+  },
+  "DWARFLAB 3.5.1": {
+    "strumento": "Protobuf ShootingScheduleMsg → shooting_tasks[] di ShootingTaskMsg. params è testo JSON: PlanParam nella testata, TaskParam nei task. startTime/endTime dei task e relativi estremi del piano in secondi Unix.",
+    "fonte_tag": "dwarflab/sources/com/convergence/dwarflab/proto/ScheduleProto.java",
+    "tag_protobuf": {
+      "ShootingScheduleMsg": {
+        "schedule_id": 1,
+        "schedule_name": 2,
+        "device_id": 3,
+        "mac_address": 4,
+        "start_time": 5,
+        "end_time": 6,
+        "result": 7,
+        "created_time": 8,
+        "updated_time": 9,
+        "state": 10,
+        "lock": 11,
+        "password": 12,
+        "shooting_tasks": 13,
+        "param_mode": 14,
+        "param_version": 15,
+        "params": 16,
+        "schedule_time": 17,
+        "sync_state": 18,
+        "hardware_version": 19
+      },
+      "ShootingTaskMsg": {
+        "schedule_id": 1,
+        "params": 2,
+        "state": 3,
+        "code": 4,
+        "created_time": 5,
+        "updated_time": 6,
+        "schedule_task_id": 7,
+        "param_mode": 8,
+        "param_version": 9,
+        "create_from": 10
+      }
+    },
+    "modelli": {
+      "PlanParam": {
+        "fonte": "dwarflab/sources/com/convergence/dwarflab/data/bean/schedule/PlanParam.java",
+        "campi": {
+          "calibrationMode": "int",
+          "cityName": "String",
+          "focusMode": "int",
+          "latitude": "double",
+          "longitude": "double"
+        }
+      },
+      "TaskParam": {
+        "fonte": "dwarflab/sources/com/convergence/dwarflab/data/bean/schedule/TaskParam.java",
+        "campi": {
+          "atlasSortTypeValue": "int",
+          "cometQueryName": "String",
+          "count": "int",
+          "dec": "double",
+          "endTime": "long",
+          "filterModeIndex": "int",
+          "filterModeName": "String",
+          "gainIndex": "int",
+          "gainName": "String",
+          "hoRatioX10": "Integer",
+          "horizontalScale": "int",
+          "isMosaicMode": "boolean",
+          "name": "String",
+          "ra": "double",
+          "rotation": "int",
+          "shutterIndex": "int",
+          "shutterName": "String",
+          "soRatioX10": "Integer",
+          "stacked": "int",
+          "startTime": "long",
+          "verticalScale": "int",
+          "wellknownName": "String"
+        }
+      },
+      "ShootingSchedule": {
+        "fonte": "dwarflab/sources/com/convergence/lib_base/data/bean/ShootingSchedule.java",
+        "campi": {
+          "created_time": "long",
+          "device_id": "int",
+          "end_time": "long",
+          "hardware_version": "Integer",
+          "lock": "int",
+          "mac_address": "String",
+          "param_mode": "int",
+          "param_version": "int",
+          "params": "String",
+          "password": "String",
+          "result": "int",
+          "scheduleTime": "long",
+          "schedule_id": "String",
+          "schedule_name": "String",
+          "start_time": "long",
+          "state": "int",
+          "syncState": "int",
+          "updated_time": "long"
+        }
+      },
+      "ShootingTask": {
+        "fonte": "dwarflab/sources/com/convergence/lib_base/data/bean/ShootingTask.java",
+        "campi": {
+          "code": "int",
+          "createFrom": "int",
+          "created_time": "long",
+          "param_mode": "int",
+          "param_version": "int",
+          "params": "String",
+          "schedule_id": "String",
+          "schedule_task_id": "String",
+          "state": "int",
+          "updated_time": "long"
+        }
+      }
+    }
+  }
+}

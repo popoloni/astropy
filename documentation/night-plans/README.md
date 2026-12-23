@@ -1,0 +1,33 @@
+# AstroScope 1.5.0 beta 1 — Night file & telescope
+
+**Pythonista 3.4 / Juno 5 · nessun servizio esterno.** La pianificazione e la gestione delle bozze funzionano senza rete. Le prove automatiche verificano simulazioni, non il firmware. Il comando di sincronizzazione Mini è reale, sperimentale e non convalidato sul telescopio: non usarlo per una notte incustodita. Per Passengers non c’è un comando di scrittura.
+
+## Usare la beta
+
+1. Estrai lo ZIP della beta in una cartella scrivibile separata dalla versione stabile. In Pythonista avvia [main.py](../../mobile_app/main.py). In Juno apri la cartella intera, seleziona lo stesso script, Run → Output → Browser. Non servono pip né un altro computer.
+2. Scegli posizione e modello, verifica maschera, filtro, gain, data, fuso e preparazione. In **Plan → Tonight** scegli una strategia e apri **Night file & telescope · Beta**. Il pannello è disponibile solo per i due modelli. Deseleziona esplicitamente le attività che non vuoi includere. La strategia e il registro originali non cambiano.
+3. **Review plan** mostra le righe selezionate con indicazione delle anomalie. **Copy sheet** copia il testo (se necessario scegli Copia dalla selezione). **Save draft** salva il JSON nella sottocartella locale `Exports/`. Le bozze possono includere righe incompatibili. Non inviare il documento con la funzione di importazione degli osservatori.
+4. **Open saved → Read draft** rilegge una bozza anche dopo il riavvio. Puoi riportare i file nella stessa sottocartella via File. Se hai ricalcolato la stessa notte con dati identici e selezionato la stessa strategia, vengono ripristinate le righe; altrimenti il testo è in sola lettura. Rivedi sempre la selezione. Non vengono eseguiti ordini o caricati indirizzi dal file.
+5. Se non vuoi effettuare prove sul dispositivo, fermati qui: usa la [guida operativa](importazione-ios-telescopi.md) per DWARFLAB → Sync o Singularity → Start plan. Non esiste un importatore confermato del JSON AstroScope nelle app ufficiali.
+
+## Verifica su rete locale
+
+Dopo **Review plan**, inserisci l’IPv4 privata conosciuta dello strumento sulla rete Wi-Fi corrente e premi **Check device**. Autorizza la rete locale nell’host iOS, se richiesto. Non cambiare rete o chiudere l’host durante il trasferimento. Non vengono effettuati scansione, pairing, presa del controllo o regolazione dell’orologio.
+
+- **Vespera Passengers:** sola lettura di stato locale. Il profilo atteso è `vespera1ed`. Se la lettura fallisce, verifica in Singularity. Non vengono usati FTP, credenziali Orion o comandi di attivazione. Controlla in Singularity zona di cielo, oggetti, durata, filtro e disponibilità del mosaico. L’avviso crepuscolo è una stima. Con Auto non è garantita la posa manuale.
+- **DWARF Mini:** prova prima l’elenco, confrontando i nomi e gli ID col dispositivo. La beta richiede una risposta ruolo Host non bloccata e il dettaglio del primo piano nativo con modello 4, MAC, hardware e versione parametri 1. Se non sono disponibili resta in lettura. Un Mini privo di piani di riferimento non è quindi abilitato alla prima scrittura indipendente. Non creare prenotazioni fittizie per sbloccare la funzione. Identità e compatibilità desunte dalla risposta sono indizi, non autenticazione del dispositivo. Conferma fisicamente esemplare, stato inattivo, orologio e compatibilità firmware: la beta non negozia automaticamente tutte queste proprietà.
+
+### Collaudo Mini presidiato
+
+1. Inizia con un solo target fisso di cielo profondo, Alt/Az, senza ritaglio o mosaico, posa esplicita compatibile (es. 10 s), gain manuale (es. 60), Astro o Duo-Band. Lascia ampio margine oltre i 10 min. Avvio futuro entro 12 ore. Verifica spazio di movimento, calibrazione, arresto, carica, posizione e spazio di archiviazione.
+2. **Check device** mostra anche gli intervalli effettivi: inizio arrotondato in avanti al secondo e fine ridotta a cicli di posa interi. Nessun recupero tardivo o sostituzione di attività esistenti. Se non compaiono i controlli di conferma, leggi la motivazione e usa eventualmente DWARFLAB.
+3. Solo dopo il confronto, spunta il consenso e scegli **Program Mini once** entro due minuti. Questa operazione trasmette coordinate del sito, nome del luogo, target manuali e orari sulla rete locale. Può attivare movimenti reali. Non disconnettere fino a **Verified on device**, che richiede risposta, elenco e dettaglio coerenti. La beta non implementa arresto o cancellazione: tieni disponibile il controller ufficiale.
+4. **Uncertain** significa che il dispositivo potrebbe aver ricevuto il piano. Non ripetere l’invio. Controlla il dispositivo e scegli **Verify last receipt** dopo aver ripristinato lo stesso sito e la stessa rete. Anche dopo riavvio il file privato `.night-transfer/latest.json` conserva l’ultimo intento, senza GPS del sito o password; include nome del luogo e coordinate celesti. In caso di discordanza la beta blocca nuove scritture: verifica e gestisci il programma nell’app ufficiale. Nessuna cancellazione automatica.
+5. Dopo conferma scollega l’host senza spegnere lo strumento. Resta presente, verifica partenza, fine e risultati. Ripeti con due target oltre mezzanotte. Registra host, iOS, firmware, rete, stato, esito dopo la disconnessione e differenze rispetto alla scheda. Accredita solo il tempo accettato nel registro.
+
+## Evidenze e riproducibilità
+
+- [Rapporto e piano di sviluppo](piani-notturni.md) e [guida di importazione](importazione-ios-telescopi.md). I riferimenti ai sorgenti Android presuppongono le tre cartelle JADX accanto al clone. APK, dati degli utenti e archivi fotografici non sono redistribuiti.
+- Nel repository completo: [inventario dei formati](formati-piani-notturni.json), [esportatore SQLite](esporta-piani.sh), [involucro](protocolli/dwarf/base.proto), [messaggi dei piani](protocolli/dwarf/shooting_schedule.proto), [confronto offline](verifica-compatibilita.py). In assenza dell’APK il confronto usa la tabella integrata, non una seconda fonte.
+- Precisazione Mini: per la data esplicita, [ScheduleCreateDialog](../../../dwarflab/sources/com/convergence/dwarflab/ui/fragment/schedule/ScheduleCreateDialog.java#L1936) e [eu8](../../../dwarflab/sources/defpackage/eu8.java) usano l’inizio della giornata locale in secondi. Il primo target può iniziare il giorno successivo. La forma degli ID generati dal client indipendente e il supporto effettivo alle richieste restano da verificare.
+- Dal repository completo: `python3 -B -S -m unittest tests.test_night_files tests.test_mobile_hosts tests.test_night_transport`. Costruzione ZIP: `python3 -B -S utilities/build_ios.py`. Il pacchetto mobile include le tre guide Markdown ma non richiede gli strumenti di sviluppo, le sorgenti Android o i database.

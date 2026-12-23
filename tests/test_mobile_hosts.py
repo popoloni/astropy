@@ -85,8 +85,10 @@ class HostTests(TestCase):
             worker.start()
 
         with patch.dict(sys.modules, ui=None), patch.object(ios_app, 'make_server', return_value=server), \
-                patch('webbrowser.open_new', side_effect=launch):
+                patch.object(ios_app, '_juno', return_value=True), patch('webbrowser.open', side_effect=launch), \
+                patch('webbrowser.open_new') as external:
             ios_app.run()
+        external.assert_not_called()
         threads[0].join()
         self.assertIn(b'View updated night', result[0])
         self.assertIn(b'id="redLight"', result[0])

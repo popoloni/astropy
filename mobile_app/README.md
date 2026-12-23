@@ -1,8 +1,10 @@
-# AstroScope 1.4.2 for iPhone and iPad
+# AstroScope 1.5.0 beta 1 for iPhone and iPad
+
+**Beta:** run this folder, not the stable download. See [Night files and telescope transfer](../documentation/night-plans/README.md) for Plan → Tonight, read-only status, and experimental Mini scheduling. Never leave an unverified schedule unattended.
 
 Plan a night around the opening your camera can actually see. AstroScope runs locally in **Pythonista 3.4** or **Juno 5**. You can plan offline. Use the telescope's own controller for alignment, pointing and capture.
 
-**[Download the iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)** · [AstroScope website](https://popoloni.github.io/astropy/) · [Illustrated app manual (PDF)](../documentation/guide/AstroScope_Guide.pdf) · [Measure your balcony](../documentation/BALCONY.md) · [Check your camera](../documentation/INSTRUMENTS.md) · [Plan exposures](../documentation/EXPOSURE.md)
+**[Previous stable iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)** · [AstroScope website](https://popoloni.github.io/astropy/) · [Illustrated app manual (PDF)](../documentation/guide/AstroScope_Guide.pdf) · [Measure your balcony](../documentation/BALCONY.md) · [Check your camera](../documentation/INSTRUMENTS.md) · [Plan exposures](../documentation/EXPOSURE.md)
 
 ## Start here
 
