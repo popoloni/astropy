@@ -67,6 +67,29 @@ class RelaunchTest(unittest.TestCase):
             finally:
                 self.assertEqual(sys.path, original_path)
 
+    def test_shortcut_utf8_config_with_ascii_default(self):
+        # Shortcuts write UTF-8 bytes with literal symbols, unlike the ZIP's
+        # ASCII-escaped JSON. Pythonista can default to ASCII for text files.
+        config = self.root / 'config.json'
+        data = json.loads(config.read_bytes())
+        name = 'Città alta · 45°'
+        data['locations']['milano']['name'] = name
+        config.write_bytes(json.dumps(data, ensure_ascii=False).encode('utf-8'))
+
+        original_open = open
+
+        def host_open(file, mode='r', *args, **kwargs):
+            if str(file) == str(config.resolve()) and 'b' not in mode:
+                kwargs.setdefault('encoding', 'ascii')
+            return original_open(file, mode, *args, **kwargs)
+
+        def visit(request):
+            options = json.loads(request('options'))
+            self.assertEqual(options['locations']['milano'], name)
+
+        with patch('builtins.open', host_open):
+            self.launch(visit)
+
     def test_in_place_upgrade_and_second_launch(self):
         # A 1.3 install has only a red preference and no mobile defaults.
         config = self.root / 'config.json'
