@@ -69,7 +69,7 @@ def load_precision_config() -> Dict[str, Any]:
     
     if os.path.exists(config_path):
         try:
-            with open(config_path, 'r') as f:
+            with open(config_path, 'r', encoding='utf-8') as f:
                 config = json.load(f)
                 
             # Merge with defaults for any missing keys
@@ -101,7 +101,7 @@ def save_precision_config(config: Dict[str, Any]) -> None:
         # Load existing config and update precision sections
         existing_config = {}
         if os.path.exists(config_path):
-            with open(config_path, 'r') as f:
+            with open(config_path, 'r', encoding='utf-8') as f:
                 existing_config = json.load(f)
         
         # Update precision-related sections
@@ -109,7 +109,7 @@ def save_precision_config(config: Dict[str, Any]) -> None:
             if section in config:
                 existing_config[section] = config[section]
         
-        with open(config_path, 'w') as f:
+        with open(config_path, 'w', encoding='utf-8') as f:
             json.dump(existing_config, f, indent=2)
             
         logger.info(f"Precision configuration saved to {config_path}")

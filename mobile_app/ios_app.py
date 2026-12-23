@@ -396,7 +396,7 @@ def make_server():
 def run():
     """Keep the loopback server alive until the Pythonista view closes or Juno stops."""
     with make_server() as server:
-        print('AstroScope —', server.url, flush=True)
+        print('AstroScope -', server.url, flush=True)
         try:
             import ui  # Built into Pythonista only
         except ImportError:

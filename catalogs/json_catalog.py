@@ -383,7 +383,7 @@ def get_objects_from_json():
     
     json_objects = with_builtin_catalog(json_objects, bool(merged_objects))
     print(f"Planner catalog: {len(json_objects)} targets, {skipped_count} JSON rows filtered out")
-    print(f"Area threshold: {MIN_TOTAL_AREA} arcmin² = {min_area_deg2:.4f} deg²")
+    print(f"Area threshold: {MIN_TOTAL_AREA} arcmin^2 = {min_area_deg2:.4f} deg^2")
     return json_objects
 
 

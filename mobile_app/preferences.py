@@ -96,7 +96,7 @@ def update(**changes):
         path = display_file()
         temp = None
         try:
-            with tempfile.NamedTemporaryFile('w', dir=str(path.parent), delete=False) as out:
+            with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=str(path.parent), delete=False) as out:
                 temp = Path(out.name)
                 json.dump(saved, out, allow_nan=False)
             os.replace(temp, path)
