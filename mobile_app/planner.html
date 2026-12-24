@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#081322">
-<title>AstroScope 1.5.0 beta 1 · Night planner</title>
+<title>AstroScope 1.5.0 beta 1 · RC5 · Night planner</title>
 <style>
 :root {
   color-scheme: dark;
@@ -90,8 +90,27 @@ summary { list-style:none; padding:11px 0; font-weight:500; line-height:1.35 }
 #nightExport p, #nightExport .tools { margin-block:10px }
 #bookings { max-height:30vh; overflow:auto }
 #bookings label { display:flex; gap:9px; align-items:center; min-height:44px }
+#bookings .bookingText { display:grid; gap:2px; padding:6px 0; overflow-wrap:anywhere }
+#bookings .bookingText b { color:var(--text); font-weight:600 }
+#bookings .bookingText small { font-size:13px }
 #nightText { border:1px solid var(--edge); border-radius:8px; padding:9px }
 #nightStatus { color:var(--text); user-select:text; -webkit-user-select:text }
+#orionCard { padding:12px; margin:14px 0; border:1px solid var(--edge); border-radius:12px; background:var(--panel) }
+#orionCard summary { font-weight:600; flex-wrap:wrap }
+#orionCard label { display:block; margin-top:8px }
+#orionCard input:not([type=checkbox]), #orionCard select { display:block; margin-top:4px }
+#orionCard button { margin:6px 0 0 }
+#orionCard .choice { display:flex; align-items:center; gap:9px }
+#orionCard .linkModes { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-block:8px }
+#orionCard .linkModes label { display:flex; align-items:center; gap:6px; padding:9px; margin:0; border:1px solid var(--edge); border-radius:10px; cursor:pointer; min-height:48px }
+#orionCard .linkModes input[type=radio] { flex:none; margin:0; padding:0; min-height:0; width:17px; height:17px; accent-color:var(--cyan) }
+#orionCard .linkModes label.chosen { color:var(--cyan); border-color:currentColor; font-weight:600 }
+#orionMessage { white-space:pre-wrap; overflow-wrap:anywhere; color:var(--text); font-variant-numeric:tabular-nums }
+#orionMessage[data-result="verified"] { color:var(--cyan) }
+#orionMessage[data-result="error"] { color:var(--amber) }
+#orionReport { overflow-wrap:anywhere; margin-block:10px }
+#orionReport p { padding:8px 0; border-top:1px solid var(--edge); white-space:pre-wrap }
+#orionReport details { padding-block:8px }
 #nightArm { border:1px solid var(--amber); border-radius:8px; padding:10px }
 #nightArm label { display:flex; gap:10px; align-items:center }
 #sendNight { width:100%; margin-top:10px; color:var(--amber) }
@@ -266,6 +285,13 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
       <label>Min. integrazione<select id="deepmin" name="deepmin" disabled>
         <option value="auto">Auto</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">120 min</option><option value="150">150 min</option><option value="180">180 min</option><option value="240">240 min</option></select></label>
       <label>Max oggetti / notte<select id="deepmax" name="deepmax" disabled><option value="6">6</option><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></label>
+      <label class="wide" id="passengerLeadLabel" hidden>Anticipo minimo per stasera · Passenger
+        <select id="passengerlead" name="passengerlead" disabled>
+          <option value="0">Solo preparazione</option><option value="15">15 min</option>
+          <option value="30">30 min</option><option value="60" selected>60 min</option>
+          <option value="90">90 min</option><option value="120">120 min</option>
+        </select>
+      </label>
       <p class="full">Auto usa almeno 90 min a Bortle 8–9 o con SQM ≤ 18,1 e 60 min con cieli più bui.
       Se presente, la misura SQM prevale sul Bortle. Auto rispetta anche valori superiori di Min. visible.
       Il minimo si applica al tempo residuo stimato e alla ripresa continua, esclusa la preparazione.
@@ -359,13 +385,72 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
       <div id="miniOptions" hidden>
       <p id="miniRange"></p>
       <button id="fullNight" hidden>Tutta la notte</button>
-      <div class="row tools"><button id="allNight">Tutti</button>
+      </div>
+      <div class="row tools" id="nightChoices"><button id="allNight">Tutti</button>
       <button id="noneNight">Nessuno</button><span id="miniCount"></span></div>
-    </div><div id="bookings"></div>
+      <div id="bookings"></div>
       <div class="row tools"><button id="reviewNight">Review plan</button><button id="saveNight">Save draft</button><button id="openNight">Open saved</button></div>
       <div id="savedNights" hidden><label>Read-only drafts<select id="nightFile"></select></label><button id="readNight">Read draft</button></div>
       <div id="nightPreview" hidden><textarea readonly aria-label="Night sheet" id="nightText" rows="10" style="width:100%;background:transparent;color:inherit;font:inherit"></textarea>
       <button id="copyNight">Copy sheet</button></div>
+      <details id="orionCard" hidden>
+        <summary>Bozza in Singularity <small>V2.6 · online</small></summary>
+        <p>Crea un nuovo piano nel profilo Vaonis. Non avvia il Passenger e non sostituisce le osservazioni precedenti.</p>
+        <fieldset id="orionFields">
+          <div class="linkModes" role="radiogroup" aria-label="Tipo di piano">
+            <label><input id="orionGeneric" name="planLink" type="radio" checked>A · Generico</label>
+            <label><input id="orionAdvanced" name="planLink" type="radio">B · Legato al Passenger</label>
+          </div>
+          <p id="orionModeHelp"></p>
+          <details>
+            <summary>Prova A/B con un solo oggetto</summary>
+            <p>Seleziona un campo di catalogo, poi crea A e B separatamente senza ricalcolare la notte. Cambia solo il collegamento. Non attivare i piani.</p>
+            <button id="orionTest">Seleziona il primo campo di catalogo</button>
+          </details>
+          <label class="choice"><input id="orionManual" type="checkbox" checked>Target manuali · includi anche campi singoli senza ID Vaonis</label>
+          <p id="orionManualHint" hidden>L’anteprima cerca i target nel tuo profilo. Se mancano, mostra le nuove voci prima di chiederti conferma. Nessun mosaico a più pannelli.</p>
+          <button id="orionSelect">Seleziona campi compatibili</button>
+          <p id="orionSelected" role="status"></p>
+          <details id="orionSkipped" hidden><summary id="orionSkipCount"></summary>
+            <p id="orionExclusions" style="white-space:pre-wrap"></p>
+          </details>
+          <div id="orionLogin">
+            <p>Serve Internet. Usa lo stesso account di Singularity. Accesso tramite servizio non pubblico: AstroScope inoltra le credenziali via HTTPS a <b style="overflow-wrap:anywhere">vaonis-back-prod-eu.herokuapp.com</b>. Non le salva. Sessione locale di 15 minuti.</p>
+            <label>E-mail Singularity<input id="orionEmail" type="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <label>Password Singularity<input id="orionPassword" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+            <button id="orionConnect">Accedi e leggi il profilo</button>
+          </div>
+          <div id="orionAccount" hidden>
+            <p class="accent" id="orionCount"></p>
+            <button id="orionAudit">Diagnosi libreria · sola lettura</button>
+            <div id="orionReport" role="status"></div>
+            <label>Osservatorio Singularity<select id="orionSite"></select></label>
+            <label>Nome della nuova bozza<input id="orionName" maxlength="64" autocomplete="off"></label>
+            <div id="orionAdvancedFields">
+              <label>Passenger · nome Wi-Fi<select id="orionDevice"></select></label>
+              <label id="orionOtherLabel" hidden>Nome Wi-Fi esatto, non la password<input id="orionOther" placeholder="vespera-xxxxxx" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+              <label>Collegamento da un piano funzionante<select id="orionBinding"></select></label>
+              <p id="orionFilter"></p>
+              <p id="orionLinkNote"></p>
+              <details><summary>Filtri nei piani di questo strumento</summary>
+                <p id="orionCodes" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
+              </details>
+              <label class="choice"><input id="orionResumable" type="checkbox">Crea nuove riprese multi-notte per tutti i campi</label>
+              <p>La modalità avanzata lega la bozza a questo strumento e filtro. Le nuove riprese multi-notte richiedono slot liberi. Non riprendono mosaici già archiviati.</p>
+            </div>
+            <button id="orionReview">Anteprima Singularity</button>
+            <button id="orionVerify" hidden>Rileggi ultimo invio</button>
+            <button id="orionDisconnect">Disconnetti</button>
+          </div>
+          <p id="orionMessage" role="status"></p>
+          <button id="orionTrim" hidden>Rimuovi solo gli incompatibili dalla selezione</button>
+          <div id="orionApproval" hidden>
+            <label id="orionManualApproval" class="choice" hidden><input id="orionManualConsent" type="checkbox"><span id="orionManualText"></span></label>
+            <label class="choice"><input id="orionConsent" type="checkbox">Confermo sito, oggetti e orari. Crea la bozza nel mio profilo Vaonis senza attivarla.</label>
+            <button id="orionCreate" class="primary" disabled>Crea bozza in Singularity</button>
+          </div>
+        </fieldset>
+      </details>
       <p id="nightHelp"></p>
       
       <div id="deviceTools" hidden>
@@ -374,6 +459,7 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
         </label>
         <div class="row tools">
           <button id="plansNight">Piani sul Mini</button>
+          <button id="passengerStatus" hidden>Stato Passenger</button>
           <button id="probeNight" disabled>Check device</button>
           <button id="recoverNight">Verifica ultimo invio</button>
         </div>
@@ -404,6 +490,7 @@ html[data-red] .chart path[stroke="#ffbf78"]{stroke-dasharray:10 5;stroke-width:
 <script src="tz.js"></script>
 <script src="geolocation.js"></script>
 <script src="observatories.js"></script>
+<script src="orion.js"></script>
 <script src="night_files.js"></script>
 <script src="planner.js"></script>
 </body></html>

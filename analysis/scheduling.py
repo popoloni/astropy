@@ -43,8 +43,8 @@ def generate_observation_schedule(objects, start_time, end_time,
 
     profile = planning_profile.get()
     if profile is not None:
-        return profile.mini_schedule(objects, start_time, end_time, strategy, min_duration,
-                                     max_overlap, use_margins, multi_night)
+        return profile.schedule(objects, start_time, end_time, strategy, min_duration,
+                                max_overlap, use_margins, multi_night)
     opts = imaging_options()
     if strategy is None:
         strategy = settings.SCHEDULING_STRATEGY
@@ -159,4 +159,4 @@ def combine_objects_and_groups(individual_objects, mosaic_groups, strategy=Sched
         return combined
     else:
         # For other strategies without no_duplicates, include all objects and groups
-        return individual_objects + mosaic_groups 
+        return individual_objects + mosaic_groups

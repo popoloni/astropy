@@ -1,0 +1,50 @@
+{
+  "success": true,
+  "result": {
+    "model": "vespera1ed",
+    "version": "3.5.3",
+    "filter": "NONE",
+    "initialized": false,
+    "shuttingDown": false,
+    "masterDeviceId": null,
+    "connectedDevices": [],
+    "planner": {},
+    "otherCurrentOperations": [
+      {
+        "id": "demo-execution",
+        "type": "PLAN",
+        "startTime": 1799998212181,
+        "endTime": null,
+        "stopped": false,
+        "error": null,
+        "appVersion": "1.40.9",
+        "planId": "demo-plan",
+        "planVersion": "demo-version",
+        "planName": "Demo",
+        "state": "WAITING_UNTIL_START",
+        "targets": [
+          {
+            "startTime": 1800000000000,
+            "endTime": 1800012125581,
+            "attempts": [],
+            "storeId": "demo-mosaic"
+          }
+        ]
+      }
+    ],
+    "previousOperations": {},
+    "captureStore": {
+      "storedCaptures": [
+        {
+          "storeId": "demo-mosaic",
+          "target": {"type": "CATALOG", "objectId": "M45"},
+          "mosaic": {},
+          "exposureMicroSec": 10000000,
+          "gain": 200,
+          "filter": "NONE",
+          "totalStackingCount": 4562
+        }
+      ]
+    }
+  }
+}

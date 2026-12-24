@@ -1,6 +1,6 @@
-"""Mini Sync RC4 for the AstroScope mobile planner.
+"""Mini Sync RC4 and continuous integration profiles for the mobile planner.
 
-DWARF Mini Alt/Az only. Read and verify on the local network. A write
+Device operations are DWARF Mini Alt/Az only. A write
 requires a fresh preview, a matching device check and one explicit approval.
 See documentation/night-plans/ for the protocol and field-test limits.
 """
@@ -13,7 +13,6 @@ import math
 import re
 import secrets
 import socket
-import sys
 import threading
 import time
 
@@ -73,12 +72,13 @@ def note(code):
     return f'codice Mini {code} · ' + MSG.get(code, 'consulta DWARFLAB')
 
 
-# Mini schedule construction. These functions run during the actual night
+# Schedule construction. These functions run during the actual night
 # calculation, before the iOS payload, the report and the export are frozen.
 MIN_BLOCK = 600
 MINUTE = timedelta(minutes=1)
 DEPTHS = ('auto', '60', '90', '120', '150', '180', '240')
 CAPS = tuple(str(i) for i in range(1,7))
+PASSENGER_LEADS = ('0', '15', '30', '60', '90', '120')
 _planning = threading.local()
 _sessions = {}
 _session_lock = threading.Lock()
@@ -96,7 +96,7 @@ def depth_policy():
     if current is not None:
         return current
     choice, cap = getattr(_planning, 'choices', None) or ('auto', '6')
-    need(choice in DEPTHS and cap in CAPS, 'Controlla i limiti di integrazione del Mini.')
+    need(choice in DEPTHS and cap in CAPS, 'Controlla i limiti di integrazione e il numero di oggetti.')
     camera = settings.IMAGING['exposure']
     if camera['measured']:
         bright = camera['sqm'] <= ZENITH[7]
@@ -128,7 +128,9 @@ def min_seconds():
 def depth_text(policy):
     return (f"{policy['sky']} · {'Auto · ' if policy['auto'] else ''}"
             f"min. {policy['minMinutes']} min netti per oggetto · max {policy['maxObjects']} a notte"
-            + (f" · {policy['booked']} già sul Mini" if policy['booked'] else ''))
+            + (f" · {policy['booked']} già sul Mini" if policy['booked'] else '')
+            + (f" · anticipo {policy['leadMinutes']} min" if policy.get('leadMinutes') else '')
+            + (f" · {policy['reason']}" if policy.get('reason') else ''))
 
 
 def current_plans(plans, snapshot):
@@ -207,19 +209,6 @@ def already_planned(obj):
     return (round(math.degrees(obj.ra)%360,5),round(math.degrees(obj.dec),5)) in prior['pointings']
 
 
-def minute_start(t):
-    cut = t.replace(second=0, microsecond=0)
-    return cut if cut == t else cut + MINUTE
-
-
-def free_minutes(periods):
-    """Round *each* available interval inward on the absolute UTC timeline."""
-    for a, b in periods:
-        start, stop = minute_start(a), b.replace(second=0, microsecond=0)
-        if (stop-start).total_seconds() >= min_seconds():
-            yield start, stop
-
-
 def mini_quantum(cycle):
     # The supported Mini shutters are in tenths of a second. Choose an
     # integral number of minutes containing an integral number of frames.
@@ -232,7 +221,7 @@ def mini_quantum(cycle):
     return timedelta(seconds=math.lcm(600, round(cycle*10)) // 10)
 
 
-def mini_duration(curve, remaining, step, a, b, partial=False, backwards=False):
+def _duration(curve, remaining, step, a, b, partial=False, backwards=False):
     """Reserve time for the exposure goal, rounded *up* within a free window."""
     capacity = (b-a) // step
     floor = math.ceil(min_seconds() / step.total_seconds())
@@ -247,192 +236,286 @@ def mini_duration(curve, remaining, step, a, b, partial=False, backwards=False):
     return max(floor, count) * step
 
 
-def single_field(obj):
-    from astronomy.visibility import panel_plan
-    if getattr(obj, 'is_mosaic_group', False) or getattr(obj, 'objects', None):
-        return False
-    info = getattr(obj, 'imaging', None) or {}
-    grid = info.get('grid') or panel_plan(obj.fov)
-    return not (info.get('crop') or grid.get('crop')) and grid.get('panels') == 1
+class _DepthProfile:
+    """Shared slot allocation; each instrument owns its time grid and framing."""
 
+    def __init__(self, passenger):
+        self.passenger = passenger
+        self.label = 'Vespera Passengers' if passenger else 'Mini Sync'
+        self.tick = timedelta(milliseconds=1) if passenger else MINUTE
+        self.window = None
 
-def mini_best_slot(obj, periods, remaining, cycle, partial=False):
-    """Use the beta's scoring model on feasible placements, including lunar edges."""
-    from analysis import imaging as im
-    from astronomy.time_utils import as_utc
-    if remaining < depth_policy()['minMinutes']*60 or not single_field(obj) or already_planned(obj):
-        return None
-    weights = im.imaging_options().get('weights', im.DEFAULT_WEIGHTS)
-    total = sum(weights)
-    need(len(weights) == 6 and min(weights) >= 0 and math.isfinite(total) and total > 0,
-         'Controlla i pesi della strategia.')
-    curve, step = im._curve(obj), mini_quantum(cycle)
-    moon = [(as_utc(x), as_utc(y)) for x,y in getattr(obj,'moon_influence_periods', ())]
-    priority = (im._priority(obj) - 1) / 4
-    best = None
-    prior = getattr(_planning,'prior',None)
-    if prior:
-        from astronomy.time_utils import UTC
-        cutoff = datetime.fromtimestamp(prior['end'],UTC) + timedelta(seconds=im.imaging_options()['overhead'])
-        periods = ((max(a,cutoff),b) for a,b in periods)
-    for a, b in free_minutes(periods):
-        tail = mini_duration(curve,remaining,step,a,b,partial,backwards=True)
-        if not tail:
-            continue
-        last = b-tail
-        span = (last-a)//MINUTE
-        starts = {a, last, a + (span//2)*MINUTE, a + ((span+1)//2)*MINUTE}
-        for x,y in moon:
-            after = minute_start(y)
-            if a <= after < b:
-                starts.add(after)
-            until = x.replace(second=0,microsecond=0)
-            if a < until <= b:
-                before = mini_duration(curve,remaining,step,a,until,False,backwards=True)
-                if before:
-                    starts.add(until-before)
-        for start in sorted(starts):
-            duration = mini_duration(curve,remaining,step,start,b,partial)
-            if not duration:
+    def prepare_night(self, evening, now):
+        """Constrain bookings, not the full-night sky, chart and visibility data."""
+        if not self.passenger:
+            return
+        from analysis.orion_plan import _night
+        from astronomy.time_utils import UTC, as_utc, get_local_timezone
+        from config import settings
+        from utilities import time_sim
+
+        limits = depth_policy()
+        lead = getattr(_planning, 'lead', '0')
+        need(lead in PASSENGER_LEADS, "Controlla l'anticipo per Vespera Passengers.")
+        limits['leadMinutes'] = int(lead)
+        zone = get_local_timezone()
+        try:
+            dusk, dawn = _night(evening, zone, settings.LATITUDE, settings.LONGITUDE)
+        except ValueError as exc:
+            # At high latitudes the requested twilight can exist without both
+            # Singularity crossings. Keep the sky usable, but book no fields.
+            limits['reason'] = str(exc)
+            return
+        start = datetime.fromtimestamp(dusk / 1000, UTC)
+        finish = datetime.fromtimestamp(dawn / 1000, UTC)
+        current = as_utc(now or time_sim.SIMULATED_DATETIME or datetime.fromtimestamp(time.time(), UTC))
+        local = current.astimezone(zone)
+        # Today's plan, including the hours after midnight, must leave enough
+        # time to prepare. A deliberately historical night remains reproducible.
+        if local.date() == evening or (local.date() == evening + timedelta(days=1) and local.hour < 12):
+            # One absolute lower bound, not a penalty between every pair of fields.
+            start = max(start, current + timedelta(minutes=limits['leadMinutes'],
+                                                    seconds=settings.IMAGING['overhead']))
+        self.window = start, finish
+
+    def keep_group(self, group):
+        return not self.passenger or bool(group.imaging.get('best'))
+
+    def single_field(self, obj):
+        from astronomy.visibility import panel_plan
+        members = getattr(obj, 'objects', ())
+        if not self.passenger and (getattr(obj, 'is_mosaic_group', False) or members):
+            return False
+        info = getattr(obj, 'imaging', None) or {}
+        grid = info.get('grid') or panel_plan(obj.fov)
+        if info.get('crop') or grid.get('crop') or grid.get('panels') != 1:
+            return False
+        if not self.passenger or getattr(obj, 'vaonis_ref', None):
+            return True
+        # A synthetic group may still fit one native frame. Use the same
+        # class/footprint rules as Orion, never a made-up catalogue ID.
+        from analysis.orion_plan import manual_kind
+        return manual_kind(dict(requestedDeg=grid.get('target'), kind=obj.object_type,
+                                members=[m.name for m in members],
+                                memberKinds=[m.object_type for m in members])) is not None
+
+    def quantum(self, cycle):
+        # A Passengers booking of 90 min 40 s at 10 s/frame really is 544 frames.
+        return timedelta(seconds=cycle) if self.passenger else mini_quantum(cycle)
+
+    def floor(self, t):
+        if self.passenger:
+            return t.replace(microsecond=t.microsecond // 1000 * 1000)
+        return t.replace(second=0, microsecond=0)
+
+    def ceil(self, t):
+        cut = self.floor(t)
+        return cut if cut == t else cut + self.tick
+
+    def free(self, periods):
+        """Intersect each UTC gap separately and align only its inner boundaries."""
+        if self.passenger and self.window is None:
+            return
+        for a, b in periods:
+            if self.passenger:
+                a, b = max(a, self.window[0]), min(b, self.window[1])
+            start, stop = self.ceil(a), self.floor(b)
+            if (stop-start).total_seconds() >= min_seconds():
+                yield start, stop
+
+    def describe(self, obj):
+        floor = depth_policy()['minMinutes']
+        if not self.passenger and already_planned(obj):
+            reason = 'already scheduled'
+        elif not self.single_field(obj):
+            reason = ('field not supported in a single-frame plan' if self.passenger
+                      else 'crop or mosaic excluded from automatic plans')
+        elif 0 < obj.imaging.get('remaining', 0) < floor * 60:
+            reason = f'remaining integration below {floor} min'
+        elif obj.imaging.get('remaining') and not obj.imaging.get('best'):
+            reason = f'no compatible continuous window for this goal (min. {floor} min)'
+        else:
+            return
+        obj.imaging['reason'] = f'{self.label} · {reason}'
+
+    def best_slot(self, obj, periods, remaining, cycle, partial=False):
+        """Use the beta's scoring model on feasible placements, including lunar edges."""
+        from analysis import imaging as im
+        from astronomy.time_utils import as_utc
+        if (remaining < depth_policy()['minMinutes']*60 or not self.single_field(obj)
+                or (not self.passenger and already_planned(obj))):
+            return None
+        weights = im.imaging_options().get('weights', im.DEFAULT_WEIGHTS)
+        total = sum(weights)
+        need(len(weights) == 6 and min(weights) >= 0 and math.isfinite(total) and total > 0,
+             'Controlla i pesi della strategia.')
+        curve, step = im._curve(obj), self.quantum(cycle)
+        moon = [(as_utc(x), as_utc(y)) for x,y in getattr(obj,'moon_influence_periods', ())]
+        priority = (im._priority(obj) - 1) / 4
+        best = None
+        prior = getattr(_planning,'prior',None)
+        if prior:
+            from astronomy.time_utils import UTC
+            cutoff = datetime.fromtimestamp(prior['end'],UTC) + timedelta(seconds=im.imaging_options()['overhead'])
+            periods = ((max(a,cutoff),b) for a,b in periods)
+        for a, b in self.free(periods):
+            tail = _duration(curve,remaining,step,a,b,partial,backwards=True)
+            if not tail:
                 continue
-            end = start + duration
-            seconds = duration.total_seconds()
-            interference = sum(max(0,(min(end,y)-max(start,x)).total_seconds()) for x,y in moon)
-            heights = [im.calculate_altaz(obj,start+duration*k)[0] for k in (0,0.5,1)]
-            components = (
-                im._unit((b-a).total_seconds()/14400),
-                im._unit(curve.fraction(start,end) if curve else seconds/remaining),
-                im._unit(sum(heights)/270),
-                im._unit(1-interference/seconds),
-                1.0 if obj.fov else 0.5,
-                priority,
-            )
-            score = 100 * sum(w*v for w,v in zip(weights,components))/total
-            if best is None or score > best[0]:
-                best = (score,start,end)
-    return best
-
-
-def mini_schedule(objects, start_time, end_time, strategy=None, min_duration=None,
-                  max_overlap=None, use_margins=True, multi_night=True):
-    """Book a field only if its final, minute-aligned time is available.
-
-    Respect the complete-goal policies of the six legacy strategies. The
-    weighted window strategy may use partial integrations in multi-night mode.
-    """
-    from analysis import imaging as im, scheduling as sched
-    from analysis.object_selection import calculate_object_score
-    from astronomy.time_utils import as_utc
-    from config import settings
-    from models import SchedulingStrategy as Mode
-    opts = im.imaging_options()
-    limits = depth_policy()
-    available = limits['available']
-    if not available:
-        return []
-    strategy = strategy or settings.SCHEDULING_STRATEGY
-    if min_duration is None:
-        min_duration = settings.VISIBILITY_LIST_THRESHOLD_HOURS
-    setup = timedelta(seconds=opts.get('overhead',0))
-    ready = as_utc(start_time) + setup
-    finish = as_utc(end_time)
-    prior = getattr(_planning,'prior',None)
-    if prior:
-        ready = max(ready, datetime.fromtimestamp(prior['end'],ready.tzinfo) + setup)
-    weighted = strategy == Mode.BEST_IMAGING_WINDOW
-    partial = weighted and multi_night and opts.get('multi_night',True)
-    candidates = []
-    seen = set()
-    for obj in objects:
-        if not im.has_signal(obj) or not single_field(obj) or already_planned(obj):
-            continue
-        _, _, remaining, cycle = im.exposure_budget(obj)
-        if remaining < limits['minMinutes'] * 60 or obj.name in seen:
-            continue
-        raw = sched.find_visibility_window(obj,start_time,end_time,use_margins=use_margins)
-        if sched.calculate_visibility_duration(raw) < min_duration:
-            continue
-        periods = list(free_minutes((max(as_utc(a),ready),min(as_utc(b),finish)) for a,b in raw))
-        if not periods:
-            continue
-        curve, step = im._curve(obj), mini_quantum(cycle)
-        rank = None
-        if not weighted:
-            if not any(mini_duration(curve,remaining,step,a,b) for a,b in periods):
-                continue
-            # A clear field takes priority, but does not suppress every other
-            # candidate in unrelated intervals for the rest of the night.
-            rank = (bool(getattr(obj,'near_moon',False)),
-                    -calculate_object_score(obj,periods,strategy))
-        seen.add(obj.name)
-        candidates.append((rank,obj,periods,remaining,cycle,curve,step))
-
-    booked = []
-    if strategy == Mode.MAX_OBJECTS:
-        cursor = ready
-        while candidates and len(booked) < available:
-            options = []
-            for index,(rank,obj,periods,remaining,cycle,curve,step) in enumerate(candidates):
-                for a,b in periods:
-                    start = max(minute_start(cursor),a)
-                    duration = mini_duration(curve,remaining,step,start,b)
-                    if duration:
-                        options.append((start+duration,rank,index,start))
-                        break
-            if not options:
-                break
-            end,_,index,start = min(options)
-            booked.append((start,end,candidates.pop(index)[1]))
-            cursor = end + setup
-    elif weighted:
-        # Once another field takes part of an opening, its old score no
-        # longer describes the integration that can actually be scheduled.
-        # Re-evaluate only changed gaps, at most six passes on the phone.
-        cache = {}
-        while candidates and len(booked) < available:
-            best = None
-            for index,(_,obj,periods,remaining,cycle,_,_) in enumerate(candidates):
-                gaps = tuple(free_minutes(sched._free_intervals(periods,booked,setup)))
-                if not gaps:
+            last = b-tail
+            span = (last-a)//self.tick
+            starts = {a, last, a + (span//2)*self.tick, a + ((span+1)//2)*self.tick}
+            for x,y in moon:
+                after = self.ceil(y)
+                if a <= after < b:
+                    starts.add(after)
+                until = self.floor(x)
+                if a < until <= b:
+                    before = _duration(curve,remaining,step,a,until,False,backwards=True)
+                    if before:
+                        starts.add(until-before)
+            for start in sorted(starts):
+                duration = _duration(curve,remaining,step,start,b,partial)
+                if not duration:
                     continue
-                previous,slot = cache.get(obj.name,(None,None))
-                if previous != gaps:
-                    slot = mini_best_slot(obj,gaps,remaining,cycle,partial)
-                    cache[obj.name] = (gaps,slot)
-                if slot and (best is None or slot[0] > best[0]):
-                    best = (*slot,index)
-            if best is None:
-                break
-            _,start,end,index = best
-            booked.append((start,end,candidates.pop(index)[1]))
-            booked.sort(key=lambda slot:slot[0])
-    else:
-        for rank,obj,periods,remaining,cycle,curve,step in sorted(candidates,key=lambda x:x[0]):
-            if len(booked) >= available:
-                break
-            gaps = sched._free_intervals(periods,booked,setup)
-            for start,limit in free_minutes(gaps):
-                duration = mini_duration(curve,remaining,step,start,limit)
-                if duration:
-                    end = start + duration
-                    break
-            else:
-                continue
-            booked.append((start,end,obj))
-            booked.sort(key=lambda slot:slot[0])
-    return [(a.astimezone(start_time.tzinfo),b.astimezone(start_time.tzinfo),obj)
-            for a,b,obj in booked]
+                end = start + duration
+                seconds = duration.total_seconds()
+                interference = sum(max(0,(min(end,y)-max(start,x)).total_seconds()) for x,y in moon)
+                heights = [im.calculate_altaz(obj,start+duration*k)[0] for k in (0,0.5,1)]
+                components = (
+                    im._unit((b-a).total_seconds()/14400),
+                    im._unit(curve.fraction(start,end) if curve else seconds/remaining),
+                    im._unit(sum(heights)/270),
+                    im._unit(1-interference/seconds),
+                    1.0 if obj.fov else 0.5,
+                    priority,
+                )
+                score = 100 * sum(w*v for w,v in zip(weights,components))/total
+                if best is None or score > best[0]:
+                    best = (score,start,end)
+        return best
 
+    def schedule(self, objects, start_time, end_time, strategy=None, min_duration=None,
+                 max_overlap=None, use_margins=True, multi_night=True):
+        """Book a field only if its final, device-aligned time is available.
+
+        Respect the complete-goal policies of the six legacy strategies. The
+        weighted window strategy may use partial integrations in multi-night mode.
+        """
+        from analysis import imaging as im, scheduling as sched
+        from analysis.object_selection import calculate_object_score
+        from astronomy.time_utils import as_utc
+        from config import settings
+        from models import SchedulingStrategy as Mode
+        opts = im.imaging_options()
+        limits = depth_policy()
+        available = limits['available']
+        if not available:
+            return []
+        strategy = strategy or settings.SCHEDULING_STRATEGY
+        if min_duration is None:
+            min_duration = settings.VISIBILITY_LIST_THRESHOLD_HOURS
+        setup = timedelta(seconds=opts.get('overhead',0))
+        ready = as_utc(start_time) + setup
+        finish = as_utc(end_time)
+        prior = getattr(_planning,'prior',None)
+        if prior:
+            ready = max(ready, datetime.fromtimestamp(prior['end'],ready.tzinfo) + setup)
+        weighted = strategy == Mode.BEST_IMAGING_WINDOW
+        partial = weighted and multi_night and opts.get('multi_night',True)
+        candidates = []
+        seen = set()
+        for obj in objects:
+            if not im.has_signal(obj) or not self.single_field(obj) or (not self.passenger and already_planned(obj)):
+                continue
+            _, _, remaining, cycle = im.exposure_budget(obj)
+            if remaining < limits['minMinutes'] * 60 or obj.name in seen:
+                continue
+            raw = sched.find_visibility_window(obj,start_time,end_time,use_margins=use_margins)
+            if sched.calculate_visibility_duration(raw) < min_duration:
+                continue
+            periods = list(self.free((max(as_utc(a),ready),min(as_utc(b),finish)) for a,b in raw))
+            if not periods:
+                continue
+            curve, step = im._curve(obj), self.quantum(cycle)
+            rank = None
+            if not weighted:
+                if not any(_duration(curve,remaining,step,a,b) for a,b in periods):
+                    continue
+                # A clear field takes priority, but does not suppress every other
+                # candidate in unrelated intervals for the rest of the night.
+                rank = (bool(getattr(obj,'near_moon',False)),
+                        -calculate_object_score(obj,periods,strategy))
+            seen.add(obj.name)
+            candidates.append((rank,obj,periods,remaining,cycle,curve,step))
+
+        booked = []
+        if strategy == Mode.MAX_OBJECTS:
+            cursor = ready
+            while candidates and len(booked) < available:
+                options = []
+                for index,(rank,obj,periods,remaining,cycle,curve,step) in enumerate(candidates):
+                    for a,b in periods:
+                        start = max(self.ceil(cursor),a)
+                        duration = _duration(curve,remaining,step,start,b)
+                        if duration:
+                            options.append((start+duration,rank,index,start))
+                            break
+                if not options:
+                    break
+                end,_,index,start = min(options)
+                booked.append((start,end,candidates.pop(index)[1]))
+                cursor = end + setup
+        elif weighted:
+            # Once another field takes part of an opening, its old score no
+            # longer describes the integration that can actually be scheduled.
+            # Re-evaluate only changed gaps, at most six passes on the phone.
+            cache = {}
+            while candidates and len(booked) < available:
+                best = None
+                for index,(_,obj,periods,remaining,cycle,_,_) in enumerate(candidates):
+                    gaps = tuple(self.free(sched._free_intervals(periods,booked,setup)))
+                    if not gaps:
+                        continue
+                    previous,slot = cache.get(obj.name,(None,None))
+                    if previous != gaps:
+                        slot = self.best_slot(obj,gaps,remaining,cycle,partial)
+                        cache[obj.name] = (gaps,slot)
+                    if slot and (best is None or slot[0] > best[0]):
+                        best = (*slot,index)
+                if best is None:
+                    break
+                _,start,end,index = best
+                booked.append((start,end,candidates.pop(index)[1]))
+                booked.sort(key=lambda slot:slot[0])
+        else:
+            for rank,obj,periods,remaining,cycle,curve,step in sorted(candidates,key=lambda x:x[0]):
+                if len(booked) >= available:
+                    break
+                gaps = sched._free_intervals(periods,booked,setup)
+                for start,limit in self.free(gaps):
+                    duration = _duration(curve,remaining,step,start,limit)
+                    if duration:
+                        end = start + duration
+                        break
+                else:
+                    continue
+                booked.append((start,end,obj))
+                booked.sort(key=lambda slot:slot[0])
+        return [(a.astimezone(start_time.tzinfo),b.astimezone(start_time.tzinfo),obj)
+                for a,b,obj in booked]
 
 
 @contextmanager
 def profile():
     """Select the mobile strategy only while the matching site is active."""
     from analysis import imaging
-    from analysis.plan_export import MINI
+    from analysis.plan_export import MINI, PASSENGER
     from config import settings
-    active = settings.DEFAULT_SCOPE_ID == MINI and imaging.imaging_options().get('mount') == 'altaz'
-    token = imaging.planning_profile.set(sys.modules[__name__] if active else None)
+    scope = settings.DEFAULT_SCOPE_ID
+    passenger = scope == PASSENGER and getattr(_planning, 'requested', False)
+    active = (scope == MINI or passenger) and imaging.imaging_options().get('mount') == 'altaz'
+    token = imaging.planning_profile.set(_DepthProfile(passenger) if active else None)
     try:
         yield
     finally:
@@ -441,7 +524,7 @@ def profile():
 
 def with_planning(original_calculate):
     """Bind the settings and Mini queue to one request and its frozen snapshots."""
-    from analysis.plan_export import MINI
+    from analysis.plan_export import MINI, PASSENGER
 
     @wraps(original_calculate)
     def calculate(params):
@@ -455,17 +538,24 @@ def with_planning(original_calculate):
                     or params.get('date') not in ('', None, prior['evening'])):
             raise Problem('Riferimento scaduto o configurazione cambiata. Ricalcola la notte e rileggi Piani sul Mini.')
         _planning.prior = prior
+        _planning.requested = 'deepmin' in params
+        _planning.lead = str(params.get('passengerlead', '0'))
         _planning.choices = (str(params.get('deepmin','auto')),str(params.get('deepmax','6')))
         _planning.limits = None
         try:
             result = original_calculate(params)
-            if result.get('scopeId') == MINI and result.get('mount') == 'altaz':
+            mini = result.get('scopeId') == MINI and result.get('mount') == 'altaz'
+            passenger = (_planning.requested and result.get('scopeId') == PASSENGER
+                         and result.get('mount') == 'altaz')
+            if mini or passenger:
                 limits = _planning.limits
-                need(limits is not None, 'Ricalcola la notte con il profilo Mini.')
+                need(limits is not None, 'Ricalcola la notte con il profilo selezionato.')
                 result['deep'] = limits
-                result['report'] = 'Mini Sync · ' + depth_text(limits) + '\n' + result['report']
+                prefix = 'Mini Sync' if mini else 'Vespera Passengers'
+                result['report'] = prefix + ' · ' + depth_text(limits) + '\n' + result['report']
                 for snapshot in result.snapshots.values():
                     snapshot['deep'] = dict(limits)
+            if mini:
                 # Derive calendar labels from the same site-local instants
                 # as the export, even when the phone uses another time zone.
                 result['miniDays'] = {
@@ -483,22 +573,11 @@ def with_planning(original_calculate):
                 result['report'] = 'Mini Sync · after the existing schedule ending ' + suffix + '\n' + result['report']
             return result
         finally:
+            _planning.requested = False
+            _planning.lead = '0'
             _planning.prior = _planning.limits = _planning.choices = None
 
     return calculate
-
-
-def describe(obj):
-    """Explain exclusions alongside the result in Targets."""
-    floor = depth_policy()['minMinutes']
-    if already_planned(obj):
-        obj.imaging['reason'] = 'Mini Sync · already scheduled'
-    elif not single_field(obj):
-        obj.imaging['reason'] = 'Mini Sync · crop or mosaic excluded from automatic plans'
-    elif 0 < obj.imaging.get('remaining',0) < floor*60:
-        obj.imaging['reason'] = f'Mini Sync · remaining integration below {floor} min'
-    elif obj.imaging.get('remaining') and not obj.imaging.get('best'):
-        obj.imaging['reason'] = f'Mini Sync · no compatible continuous window for this goal (min. {floor} min)'
 
 
 def minute_bounds(row):

@@ -60,6 +60,8 @@ const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function request(path,body,job){
   const init={cache:'no-store'};
   if(body)Object.assign(init,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const profile=path==='night-files' && body?.action?.startsWith('orion-');
+  if(profile)init.headers['X-AstroScope-Profile']='Singularity';
   if(job)init.headers={'X-Night-Request':job.id};
   let failures=0;
   const deadline=performance.now()+180000;
@@ -72,11 +74,12 @@ async function request(path,body,job){
     const controller=new AbortController();
     const timeout=setTimeout(()=>controller.abort(),path==='night-files'?55000:body?30000:15000);
     try{
-      res=await fetch(path,{...init,signal:controller.signal});
+      res=await fetch(path,{...init,redirect:'error',signal:controller.signal});
       data=await res.json();
     }catch(error){
       if(path==='geolocation')throw Error('Cannot reach the local planner. Enter coordinates manually.');
       if(path==='observatories'&&body?.action==='export')throw Error('Export failed. Reopen Observatories and try again.');
+      if(profile)throw Error('Risposta locale non ricevuta. Verifica la libreria prima di riprovare.');
       if(body)throw Error('Save could not be confirmed. Check the saved values before repeating it.');
       if(++failures>=3)throw Error('Cannot reach the local planner. Tap Try again. If it stays offline, stop and rerun main.py.');
       if(job&&job.token===seq)$('status').textContent='Reconnecting to the local planner…';
@@ -116,9 +119,10 @@ function remember(){
   const snapshot=JSON.stringify({
     ...setupID(), date:setup.get('date')||'', evening:plan.date,
     
-                  deepmin:setup.get('deepmin')||$('deepmin').value,
-                  deepmax:setup.get('deepmax')||$('deepmax').value,
-                  threshold:+setup.get('threshold'), twilight:plan.twilight,
+    deepmin:setup.get('deepmin')||$('deepmin').value,
+    deepmax:setup.get('deepmax')||$('deepmax').value,
+    passengerlead:setup.get('passengerlead')||$('passengerlead').value,
+    threshold:+setup.get('threshold'), twilight:plan.twilight,
     multi:setup.get('multi')==='1', dedup:setup.get('dedup')==='1',
     tab,fieldTab,planMode,chartMode,selected,ledgerTarget,...skyLayers,
     sort:$('sort').value, kind:$('kind').value, query:$('query').value,
@@ -194,8 +198,9 @@ function finishObservatories(location,position){
 }
 function restoreSetup(saved){
   resume=saved;
-                  $('deepmin').value=saved.deepmin||'auto';
-                  $('deepmax').value=saved.deepmax||'6';
+  $('deepmin').value=saved.deepmin||'auto';
+  $('deepmax').value=saved.deepmax||'6';
+  $('passengerlead').value=saved.passengerlead||'60';
   tab=saved.tab||'sky';fieldTab=saved.fieldTab||'editor';
   planMode=saved.planMode||'run';chartMode=saved.chartMode||'height';
   for(const key of ['mask','lines','labels'])skyLayers[key]=saved[key]??true;
@@ -327,10 +332,11 @@ function mounts(savedMount){
   const prev=savedMount||$('mount').value;
   choices('mount',inst.mounts.map(k=>[k,mountLabel(k)]),prev);
   
-                  const deep=$('scope').value==='dwarf_mini'&&$('mount').value==='altaz';
-                  $('deepPrefs').hidden=!deep;
-                  $('deepmin').disabled=$('deepmax').disabled=!deep;
-                  const supported=inst.has_mosaic_mode&&(!inst.mosaic_requires_eq||$('mount').value==='eq');
+  const deep=['dwarf_mini','vespera_passenger'].includes($('scope').value)&&$('mount').value==='altaz';
+  $('deepPrefs').hidden=!deep;
+  $('deepmin').disabled=$('deepmax').disabled=!deep;
+  $('passengerLeadLabel').hidden=$('passengerlead').disabled=!deep||$('scope').value!=='vespera_passenger';
+  const supported=inst.has_mosaic_mode&&(!inst.mosaic_requires_eq||$('mount').value==='eq');
   $('optics').textContent=inst.sensor_model+' · '+inst.aperture_mm+' mm · '+fieldSize(inst.native_fov_deg)+
     (supported?' · Mosaic '+fieldSize(inst.mosaic_fov_deg):inst.mosaic_requires_eq?' · Switch to EQ for mosaics':' · Single frame');
 }
@@ -381,6 +387,13 @@ async function refresh(job){
     NightFiles.job=job.id;
     $('status').hidden=true;
     render();
+    if(launching && location.hash==='#singularity' && data.scopeId==='vespera_passenger'){
+      settings(false);
+      planMode='run';
+      showTab('schedule');
+      $('nightExport').open=$('orionCard').open=true;
+      $('orionCard').scrollIntoView({block:'start'});
+    }
     if(launching&&tab==='sky'&&$('settings').hidden)revealPanel();
     renderedKey=job.key;
     remember();

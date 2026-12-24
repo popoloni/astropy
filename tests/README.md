@@ -54,6 +54,13 @@ These entry points replace the historical scenario runner. Each group includes c
 
 ## Verify the iOS build and manual
 
+For the [RC5 beta](../documentation/guide/README.md), run the following from the source checkout. The first command uses simulated devices and a simulated Vaonis profile. The second runs the packaged app, including the browser suites, and prints the ZIP digest in the results. Install Playwright and its Chromium browser on the desktop, or point `BROWSER_PATH` to an installed Chrome executable.
+
+```sh
+python3 -S -m unittest tests.test_mini_sync tests.test_passenger_schedule tests.test_vaonis tests.test_orion_plan tests.test_orion tests.test_orion_cleanup
+python3 tests/check_mobile_release.py --ios downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip --jobs 3 --output /tmp/astroscope-rc5
+```
+
 The [release checks](../documentation/guide/README.md) explain how to build a temporary iOS ZIP, exercise the interface with Playwright, save screenshots and verify the guide. Follow those steps on a desktop. The [observatory walkthrough](browser_observatories.py) uses simulated location readings and permission failures. Check the real permission prompt, accuracy, time zone and file transfer on your device, along with opening external links and returning to the app.
 
 ## Understand the accuracy checks

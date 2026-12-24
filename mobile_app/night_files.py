@@ -11,7 +11,7 @@ import tempfile
 import threading
 import uuid
 
-from mobile_app import mini_sync
+from mobile_app import mini_sync, vaonis, orion
 
 from analysis import plan_export as export
 from config import session
@@ -20,10 +20,10 @@ from astronomy.time_utils import timezone_for
 MAX_BYTES = 512000
 
 
-def save(path, data):
-    raw = json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2).encode()
-    if len(raw) > MAX_BYTES:
-        raise ValueError('Night file too large')
+def save(path, data, *, backup=False):
+    raw = json.dumps(data, ensure_ascii=False, allow_nan=False, indent=None if backup else 2).encode()
+    if len(raw) > (orion.MAX_BYTES * 2 if backup else MAX_BYTES):
+        raise ValueError('Backup troppo grande: nessuna modifica al profilo.' if backup else 'Night file too large')
     path.parent.mkdir(exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
         tmp = out.name
@@ -79,7 +79,7 @@ def validate(plan):
         ids.add(b['id'])
 
 
-def passenger(host):
+def passenger(host, plan=None, refs=None):
     from mobile_app.dwarf_wire import local_address
     with closing(HTTPConnection(local_address(host), 8082, timeout=4)) as http:
         http.request('GET', '/v1/app/status')
@@ -89,20 +89,10 @@ def passenger(host):
             raw = res.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
         raise ValueError('Status too large')
-    data = json.loads(raw)
-    status = data['result']
-    if data['success'] is not True or status.get('model') != 'vespera1ed':
-        raise ValueError('Could not confirm Vespera Passengers')
-    operations = status.get('otherCurrentOperations') or []
-    if isinstance(operations, str):
-        operations = json.loads(operations)
-    lines = [f"Passengers · {status.get('telescopeId', '?')} · firmware {status.get('version','?')}",
-             'Read only. Use Singularity → Start plan.']
-    for op in operations:
-        if isinstance(op, dict) and op.get('type') == 'PLAN':
-            lines.append(f"Current plan: {op.get('planName','?')} · {op.get('state','?')} "
-                         f"· ID {op.get('planId','?')} · version {op.get('planVersion','?')}")
-    return dict(message='\n'.join(lines))
+    try:
+        return vaonis.summarize(vaonis.status(json.loads(raw)), plan, refs)
+    except (UnicodeError, json.JSONDecodeError, RecursionError):
+        raise ValueError('Risposta Vaonis non leggibile.') from None
 
 
 class Transfers(mini_sync.MiniTransfers):
@@ -110,9 +100,15 @@ class Transfers(mini_sync.MiniTransfers):
         self.lock = threading.Lock()
         self.pending = None
         self.client = str(uuid.uuid4())
+        self.orion = orion.OrionBridge()
 
     def handle(self, body, jobs, decode):
         action = body['action']
+        if action in ('orion-login', 'orion-disconnect', 'orion-verify', 'orion-audit', 'orion-repair',
+                      'orion-backup', 'orion-prepare-removal', 'orion-remove'):
+            return self.orion.handle(body)
+        if action == 'passenger-status':
+            return passenger(body['host'])
         # Recovery is read-only and available without the original job.
         if body.get('action') in ('recover','queue'):
             mini_sync.need(self.lock.acquire(blocking=False), 'Operazione in corso.')
@@ -174,9 +170,19 @@ class Transfers(mini_sync.MiniTransfers):
         validate(plan)
         if session.read_store()['revision'] != plan['revision']:
             raise ValueError('Setup changed. Recalculate this night.')
+        refs = getattr(result, 'vaonis_refs', {}).get(body['strategy'], {})
+        if action in ('orion-review', 'orion-create', 'orion-selection'):
+            kinds = getattr(result, 'member_kinds', {}).get(body['strategy'], {})
+            plan = dict(plan, blocks=[dict(b, memberKinds=kinds.get(b['id'], []))
+                                      for b in plan['blocks']])
+            return self.orion.handle(body, plan, refs, result.site,
+                                     lambda: session.read_store()['revision'])
         if action == 'preview':
             rows = export.review(plan)
-            return dict(text=mini_sync.sheet(plan), warnings=sum(bool(b['issues']) for b in rows),
+            text = mini_sync.sheet(plan)
+            if plan['scope'] == export.PASSENGER:
+                text += '\n\n' + vaonis.preview(plan, refs)
+            return dict(text=text, warnings=sum(bool(b['issues']) for b in rows),
                         count=len(rows), eligible=not any(b['issues'] for b in rows))
         if action == 'save':
             key = secrets.token_hex(8)
@@ -184,7 +190,7 @@ class Transfers(mini_sync.MiniTransfers):
             save(folder/name, dict(plan, id=key, generatedUTC=datetime.now(timezone.utc).isoformat()))
             return dict(message='Saved in Exports/' + name)
         if action == 'inspect' and plan['scope'] == export.PASSENGER:
-            return passenger(body['host'])
+            return passenger(body['host'], plan, refs)
         if plan['scope'] != export.MINI or action not in ('inspect','sync'):
             raise ValueError('Unsupported action')
         if not self.lock.acquire(blocking=False):

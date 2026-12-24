@@ -26,7 +26,7 @@ from astronomy.calibration import fit_profile, direction
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = ('planner.js', 'wiki.js', 'sky.js', 'photo.js', 'balcony.js', 'charts.js', 'field.js',
-           'night_files.js', 'observatories.js', 'tz.js', 'geolocation.js')
+           'night_files.js', 'orion.js', 'observatories.js', 'tz.js', 'geolocation.js')
 # The CLI can keep its own defaults (including an EQ-capable telescope).
 # Also support an old config.json that predates the two iOS settings.
 _mobile = settings.CONFIG.get('ios', {})
@@ -171,6 +171,23 @@ def calculate(params):
         result = NightResult(_payload(plan, catalog, revision, record))
         if settings.DEFAULT_SCOPE_ID in (plan_export.MINI, plan_export.PASSENGER):
             result.snapshots = plan_export.freeze(plan, revision)
+            if settings.DEFAULT_SCOPE_ID == plan_export.PASSENGER:
+                # Server-only provenance: do not change legacy draft equality.
+                result.vaonis_refs = {
+                    mode.value: {i: getattr(obj, 'vaonis_ref', None)
+                                 for i, (_, _, obj) in enumerate(slots, 1)}
+                    for mode, slots in plan.schedules.items()}
+                # Only a homogeneous group can become a single manual target.
+                # Retain this information outside saved astroscope.night/1 files.
+                result.member_kinds = {
+                    mode.value: {i: [member.object_type for member in obj.objects]
+                                 for i, (_, _, obj) in enumerate(slots, 1)
+                                 if getattr(obj, 'objects', None)}
+                    for mode, slots in plan.schedules.items()}
+                result['passengerDays'] = {
+                    mode: [[date.fromisoformat(t[:10]).strftime('%d/%m') for t in row['local']]
+                           for row in snap['blocks']]
+                    for mode, snap in result.snapshots.items()}
             result.site = (settings.LATITUDE, settings.LONGITUDE, settings.DEFAULT_LOCATION['name'])
         return result
 
@@ -337,6 +354,20 @@ class _Handler(BaseHTTPRequestHandler):
             if not isinstance(body,dict):
                 raise ValueError('Expected an object.')
             if self.path.endswith('/night-files'):
+                if str(body.get('action', '')).startswith('orion-'):
+                    # The optical device and the account are separate trust domains.
+                    host = f'127.0.0.1:{self.server.server_port}'
+                    if (self.headers.get('Host') != host or self.headers.get('Origin') != 'http://' + host
+                            or self.headers.get('X-AstroScope-Profile') != 'Singularity'):
+                        return self._send({'error':'Apri il planner locale per accedere a Singularity.'},403)
+                    try:
+                        data = self.server.transfers.handle(body, self.server.plans, _decode)
+                    except ValueError as exc:
+                        return self._send({'error':str(exc)},400)
+                    except Exception:
+                        # Do not log account data, provider responses or tracebacks.
+                        return self._send({'error':'Verifica la sessione e la bozza in Singularity.'},400)
+                    return self._send(data)
                 try:
                     data = self.server.transfers.handle(body, self.server.plans, _decode)
                 except (OSError, ConnectionError):
@@ -384,8 +415,17 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
 
+class _LocalServer(ThreadingHTTPServer):
+    def server_close(self):
+        try:
+            if hasattr(self, 'transfers'):
+                self.transfers.orion.close()
+        finally:
+            super().server_close()
+
+
 def make_server():
-    server = ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
+    server = _LocalServer(('127.0.0.1', 0), _Handler)
     from mobile_app.night_files import Transfers
     server.transfers = Transfers()
     server.plans = _PlanRequests()
@@ -407,7 +447,7 @@ def run():
             worker.start()
             try:
                 view = ui.WebView()
-                view.name = 'AstroScope 1.5.0 beta 1'
+                view.name = 'AstroScope 1.5.0 beta 1 · RC5'
                 view.background_color = '#000000'
                 view.load_url(server.url)
                 # Keep the host close button and avoid the bright title strip.

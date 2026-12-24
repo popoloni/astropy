@@ -1,10 +1,19 @@
-# AstroScope 1.5.0 beta 1 · Mini Sync RC4 for iPhone and iPad
+# AstroScope 1.5.0 beta 1 · RC5 for iPhone and iPad
 
-**[Beta ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip)** · [Beta shortcut](https://popoloni.github.io/astropy/#beta) · [RC4 guide](../documentation/guide/AstroScope_Mini_Sync_RC4_EN.pdf) · [Manuale RC4](../documentation/guide/AstroScope_Mini_Sync_RC4_IT.pdf)
+**[RC5 beta ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip)** · [Beta shortcut](https://popoloni.github.io/astropy/#beta) · [Night transfers](../documentation/night-plans/README.md) · [Stable setup reference](../documentation/guide/AstroScope_Guide.pdf)
 
-The standard **mobile_app/main.py** entry point includes RC4. Close any running session before updating. For a manual install, extract the ZIP in a separate writable folder. Keep your previous folder and its local files until you have checked your saved settings and any pending transfer. If a transfer is uncertain, verify it in the installation that created the receipt before changing folders.
+| Telescope | English · PDF | Italiano · PDF |
+|---|---|---|
+| DWARFLAB · DWARF Mini | [Mini field guide](../documentation/guide/DWARF_Mini_EN.pdf) | [Manuale Mini](../documentation/guide/DWARF_Mini_IT.pdf) |
+| Vaonis · Vespera Passengers | [Passengers field guide](../documentation/guide/Vespera_Passengers_EN.pdf) | [Manuale Passengers](../documentation/guide/Vespera_Passengers_IT.pdf) |
 
-Select DWARF Mini in Alt/Az and look for **Min. integrazione** and **Max oggetti / notte** in Setup. Go to **Plan → Tonight → Mini Sync · RC4** for [night files and supervised scheduling](../documentation/night-plans/README.md). Sending a plan authorizes automatic movement. Remain with the instrument during tests.
+Plan offline in Pythonista 3.4 or Juno 5. Under **Plan → Tonight** the two telescopes have different transfer paths.
+
+- **Mini Sync RC4** reads the DWARF Mini queue and schedules up to six Alt/Az fields over local Wi-Fi. Review times, site and hardware before confirming. The Mini can move automatically. Keep DWARFLAB available.
+- **Passenger V2.6** creates Singularity drafts: generic, linked to one Vespera Passengers, or linked with new multi-night captures. The owner confirmed all three imports on iPhone. Only the optional profile transfer needs an internet connection and a Singularity login. It uses a non-public Vaonis service that may change. The planner does not store passwords or account tokens on disk. A draft **does not start the telescope**. Use Singularity to verify and activate it outdoors. Cloud cleanup is optional, not part of installation.
+- Both profiles apply minimum continuous integration and a nightly target limit before scheduling. Auto uses at least 90 minutes at Bortle 8–9 or 60 minutes under darker skies. A measured moonless SQM takes precedence.
+
+Close any running session before updating. For a manual install, extract the ZIP in a separate writable folder. Keep your previous folder and its local files until you have checked your saved settings and any pending transfer. If a Mini transfer is uncertain, verify it in the installation that created the receipt before changing folders.
 
 Plan a night around the opening your camera can actually see. AstroScope runs locally in **Pythonista 3.4** or **Juno 5**. You can plan offline. Use the telescope's own controller for alignment, pointing and capture.
 

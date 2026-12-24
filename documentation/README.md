@@ -1,10 +1,15 @@
 # AstroScope documentation
 
-## AstroScope 1.5.0 beta 1 · Mini Sync RC4
+## AstroScope 1.5.0 beta 1 · RC5
 
-[RC4 illustrated chapter](guide/AstroScope_Mini_Sync_RC4_EN.pdf) · [Capitolo illustrato RC4](guide/AstroScope_Mini_Sync_RC4_IT.pdf) · [Beta download and complete guides](https://popoloni.github.io/astropy/#beta)
+| Telescope | English · PDF | Italiano · PDF |
+|---|---|---|
+| DWARFLAB · DWARF Mini | [Mini field guide](guide/DWARF_Mini_EN.pdf) | [Manuale Mini](guide/DWARF_Mini_IT.pdf) |
+| Vaonis · Vespera Passengers | [Passengers field guide](guide/Vespera_Passengers_EN.pdf) | [Manuale Passengers](guide/Vespera_Passengers_IT.pdf) |
 
-Use the RC4 chapter for Mini scheduling, queue checks, observing dates, transfer and recovery. It supersedes the earlier Mini instructions. The general beta guides cover the rest of the app in [English](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf) and [Italian](https://popoloni.github.io/astropy/downloads/AstroScope_Manuale_1_5_0_beta1.pdf).
+Use these field guides instead of the earlier transfer chapters. **DWARF Mini** receives schedules directly over local Wi-Fi. **Vespera Passengers** uses an optional online draft in the owner's Singularity profile, with separate activation in the official app. The supervised iPhone test confirmed generic, linked and multi-night draft creation, not telescope execution for those drafts.
+
+[Beta download and general guides](https://popoloni.github.io/astropy/#beta) · [Transfer workflows](night-plans/README.md) · [Technical findings (IT)](night-plans/vaonis-passengers.md)
 
 ## Stable 1.4.2
 

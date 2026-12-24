@@ -254,6 +254,7 @@ def merge_object_data(objects_json, simbad_json):
         
         # Merge data, preferring objects.json for primary data
         merged_obj = obj.copy()
+        merged_obj['_vaonis'] = {key: obj.get(key) for key in ('id', 'type', 'ra', 'de')}
         if simbad_match:
             # Add ellipse data if not present
             if 'ellipse' in simbad_match and 'size' not in merged_obj:
@@ -352,6 +353,7 @@ def get_objects_from_json():
             
             # Add additional attributes for compatibility
             celestial_obj.json_category = obj.get('category', 'other')
+            celestial_obj.vaonis_ref = obj.get('_vaonis')
             celestial_obj.csv_type = map_json_category_to_csv_type(obj.get('category', ''))
             celestial_obj.ideal_date = calculate_ideal_date_from_ra(ra_deg)
             
@@ -437,4 +439,4 @@ def get_objects_from_json_by_type():
         obj_type = get_object_type_from_json(getattr(obj, "json_category", obj.object_type))
         objects_by_type[obj_type].append(obj)
     
-    return objects_by_type 
+    return objects_by_type

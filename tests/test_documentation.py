@@ -27,6 +27,17 @@ def local_links(markdown):
 
 
 class DocumentationTest(unittest.TestCase):
+    def test_device_guides_ship_in_both_languages(self):
+        portable = set(build_ios.files())
+        for model in ('DWARF_Mini','Vespera_Passengers'):
+            for language in ('IT','EN'):
+                stem = f'documentation/guide/{model}_{language}'
+                self.assertIn(stem+'.md',portable)
+                self.assertIn(stem+'.pdf',portable)
+                pdf = (ROOT/(stem+'.pdf')).read_bytes()
+                self.assertTrue(pdf.startswith(b'%PDF-') and b'%%EOF' in pdf[-32:])
+                self.assertIn(model+'_'+language+'.pdf', (ROOT/'mobile_app/README.md').read_text(encoding='utf-8'))
+
     def test_manual_is_present_and_linked(self):
         with (ROOT / GUIDE).open('rb') as pdf:
             self.assertEqual(pdf.read(5), b'%PDF-')

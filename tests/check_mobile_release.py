@@ -62,7 +62,9 @@ def main():
                 assert Path(entry).name not in ('observatory.json','astroscope-display.json')
             z.extractall(target)
         results['sha256']=hashlib.sha256(archive.read_bytes()).hexdigest()
-        step('stdlib',['-S','-W','error','-m','unittest','-v','tests.test_mini_sync', 'tests.test_night_files', 'tests.test_night_transport', 'tests.test_preferences', 'tests.test_wiki',
+        step('stdlib',['-S','-W','error','-m','unittest','-v','tests.test_mini_sync', 'tests.test_passenger_schedule',
+                       'tests.test_vaonis', 'tests.test_orion_cleanup', 'tests.test_orion', 'tests.test_orion_plan', 'tests.test_night_files',
+                       'tests.test_night_transport', 'tests.test_preferences', 'tests.test_wiki',
                        'tests.test_exposure', 'tests.test_panel_grid', 'tests.test_moon_sky', 'tests.test_reporting_exposure',
                        'tests.test_ios_refresh','tests.test_setup_changes','tests.test_ios_night_plan',
                        'tests.test_observatories', 'tests.test_observatory_transport',

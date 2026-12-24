@@ -7,13 +7,14 @@ import tempfile
 from threading import Lock
 
 from config import session
-from mobile_app.mini_sync import DEPTHS, CAPS
+from mobile_app.mini_sync import DEPTHS, CAPS, PASSENGER_LEADS
 from models import SchedulingStrategy
 
 _lock = Lock()
 _CHOICES = {
     'deepmin': DEPTHS,
     'deepmax': CAPS,
+    'passengerlead': PASSENGER_LEADS,
     'tab': ('targets', 'sky', 'tracks', 'schedule', 'balcony', 'report'),
     'fieldTab': ('editor', 'photo', 'observed'),
     'chartMode': ('height', 'path', 'both'),

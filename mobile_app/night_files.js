@@ -34,8 +34,10 @@ const NightFiles = (() => {
     el('nightConsent').checked=false;
     el('sendNight').disabled=true;
   }
-  function reset(){
+  function reset(keepSelectionPanel=false){
     ++gen; disarm();
+    if(keepSelectionPanel)SingularityDraft.invalidateSelection();
+    else SingularityDraft.invalidate();
     for(const id of ['nightPreview','savedNights','deviceTools','afterNight']) el(id).hidden=true;
     el('probeNight').disabled=true;
     el('nightStatus').textContent='';
@@ -47,18 +49,20 @@ const NightFiles = (() => {
     summary.hidden=!d;
     if(d){
       summary.textContent=d.sky+' · '+(d.auto?'Auto · ':'')+'min. '+d.minMinutes+' min netti per oggetto · max '+d.maxObjects+' a notte. '+
+        (!mini&&d.leadMinutes?'Anticipo per stasera: '+d.leadMinutes+' min. ':'')+
         (plan.miniAfter?d.booked+' già sul Mini + '+slots.length+' proposti. ':'')+
-        (!d.available?'Limite raggiunto.':!slots.length?'Nessun blocco compatibile. Controlla la strategia e la visibilità.':'');
+        (d.reason||(!d.available?'Limite raggiunto.':!slots.length?'Nessun blocco compatibile. Controlla la strategia e la visibilità.':''));
     }
     el('nightExport').hidden=!mini && plan.scopeId!=='vespera_passenger';
     if(el('nightExport').hidden)return;
     const job=NightFiles.job, list=el('bookings'), host=el('nightHost'), status=el('nightStatus');
     const consent=el('nightConsent'),send=el('sendNight'),probe=el('probeNight');
-    el('miniTitle').textContent=mini?'Mini Sync · RC4':'Night file & telescope · Beta';
+    el('miniTitle').textContent=mini?'Mini Sync · RC4':'Vespera Passengers · Singularity V2.6';
     const direct=mini&&plan.mount==='altaz';
     if(selectionJob!==job){selections.clear();selectionJob=job;}
-    const saved=direct?selections.get(strategy):null;
+    const saved=selections.get(strategy);
     el('miniOptions').hidden=!direct;
+    el('nightChoices').hidden=mini&&!direct;
     el('miniRange').textContent=plan.miniAfter
       ? 'Dopo il piano che termina il '+plan.miniAfter+'. Il ricalcolo seleziona tutti i nuovi campi. Controlla la lista.'
       : 'Notte intera · solo campi singoli. Se hai già programmato il Mini, leggi la coda e ricalcola prima di inviare.';
@@ -66,20 +70,22 @@ const NightFiles = (() => {
     el('fullNight').onclick=()=>replan(null);
     el('nightHelp').textContent=mini
       ? 'Piani sul Mini legge la coda e permette di ricalcolare dopo l’ultimo piano della notte. Per inviare, seleziona i campi, premi Review plan e Check device. Controlla la notte e gli orari prima di confermare. Solo Alt/Az, campi singoli e gain manuale.'
-      : 'Use Singularity → Plan My Night → Start plan. Device check reads status only.';
-    host.value=mini?lastHost:'';
+      : 'Stato Passenger legge il telescopio via Wi-Fi (UTC). Review plan → Confronta usa gli orari del sito. Per la sola bozza usa Internet e non premere Start plan in Singularity.';
+    host.value=mini?lastHost:'10.0.0.1';
+    el('passengerStatus').hidden=mini;
+    probe.textContent=mini?'Check device':'Confronta';
     el('plansNight').hidden=el('recoverNight').hidden=!mini;
-    el('deviceTools').hidden=!mini;
+    el('deviceTools').hidden=false;
     list.replaceChildren();
     function count(){
       const checked=list.querySelectorAll('input:checked'),n=checked.length;
-      if(direct&&selectionJob===job)selections.set(strategy,new Set(Array.from(checked,b=>+b.value)));
+      if(selectionJob===job)selections.set(strategy,new Set(Array.from(checked,b=>+b.value)));
       el('miniCount').textContent=n+' di '+slots.length+' selezionati';
       el('reviewNight').disabled=el('saveNight').disabled=!n;
     }
     function changed(){
-      reset();count();
-      el('deviceTools').hidden=!mini;
+      reset(true);count();
+      el('deviceTools').hidden=false;
       if(sending)status.textContent='Invio in corso. Verifica la ricevuta prima di proseguire.';
     }
     function all(value){
@@ -94,15 +100,25 @@ const NightFiles = (() => {
       box.type='checkbox'; box.checked=!saved||saved.has(i+1); box.value=i+1;
       box.onchange=changed;
       const clock=v=>String(v).replace(/^(\d\d:\d\d):00 /,'$1 ');
-      const days=plan.miniDays?.[strategy]?.[i];
+      const days=(plan.miniDays||plan.passengerDays)?.[strategy]?.[i];
       const date=days?days[0]+' ':'';
       const nextDay=days&&days[0]!==days[1]?days[1]+' ':'';
-      const interval=direct?date+clock(s[2])+' – '+nextDay+clock(s[3]):s[2];
+      const interval=direct||!mini?date+clock(s[2])+' – '+nextDay+clock(s[3]):s[2];
       const duration=direct?' · '+Math.round(s[1]-s[0])+' min':'';
-      const progress=direct&&s[5]<1?' · parziale '+(s[5]<.001?'<0,1':Math.min(99.9,100*s[5]).toFixed(1).replace('.',','))+'% del residuo':'';
-      label.append(box,' '+interval+' · '+s[4]+duration+progress);list.append(label);
+      const progress=(direct||!mini)&&s[5]<1?' · parziale '+(s[5]<.001?'<0,1':Math.min(99.9,100*s[5]).toFixed(1).replace('.',','))+'% del residuo':'';
+      if(mini)label.append(box,' '+interval+' · '+s[4]+duration+progress);
+      else{
+        const detail=document.createElement('span'), name=document.createElement('b'), timing=document.createElement('small');
+        detail.className='bookingText';
+        name.textContent='#'+(i+1)+' · '+s[4]+' · '+secText((s[1]-s[0])*60);
+        timing.textContent=interval+progress;
+        detail.append(name,timing);
+        label.append(box,detail);
+      }
+      list.append(label);
     });
     count();
+    if(!mini)SingularityDraft.bind(plan,job,strategy,request,list,changed);
     host.oninput=()=>{++gen;disarm();el('afterNight').hidden=true;status.textContent='';};
     function arm(value){
       token=value;
@@ -134,7 +150,7 @@ const NightFiles = (() => {
       el('afterNight').hidden=true;
       if(commit){sending=true;lockUI(true);}
       if(['open','files','preview','save'].includes(action)){
-        probe.disabled=true;el('deviceTools').hidden=!mini;
+        probe.disabled=true;el('deviceTools').hidden=false;
       }
       if(!commit)el('saveNight').disabled=action==='open'||!selected.length;
       if(['open','files','preview'].includes(action))el('nightPreview').hidden=true;
@@ -142,6 +158,7 @@ const NightFiles = (() => {
       try{
         const data=await request('night-files',body);
         if(current!==gen)return;
+        if(!mini&&data.instrument)SingularityDraft.device(data);
         status.textContent=data.message||'';
         if(action==='queue'&&data.afterKey&&direct){
           el('afterNight').hidden=false;
@@ -153,6 +170,7 @@ const NightFiles = (() => {
           if(!data.files.length)status.textContent='Nessuna bozza salvata.';
         }
         if(data.restore){
+          SingularityDraft.invalidateSelection();
           el('saveNight').disabled=false;
           list.querySelectorAll('input').forEach(b=>{b.checked=data.restore.includes(+b.value);});
           count();
@@ -175,7 +193,7 @@ const NightFiles = (() => {
         }
       }
     }
-    for(const [id,action] of Object.entries({reviewNight:'preview',saveNight:'save',openNight:'files',
+    for(const [id,action] of Object.entries({passengerStatus:'passenger-status',reviewNight:'preview',saveNight:'save',openNight:'files',
         readNight:'open',plansNight:'queue',probeNight:'inspect',recoverNight:'recover',sendNight:'sync'}))
       el(id).onclick=()=>run(action);
     consent.onchange=()=>{send.disabled=!consent.checked||!token||sending;};

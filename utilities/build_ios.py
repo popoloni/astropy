@@ -13,7 +13,8 @@ DESKTOP = {'astropy', 'astroplan', 'ephem', 'erfa', 'scipy', 'numpy', 'skyfield'
 def files():
     yield from ('config.json', 'scope_data.json', 'utilities/__init__.py', 'utilities/time_sim.py')
     for item in ('main.py', 'ios_app.py', 'preferences.py', 'wiki.js', '__init__.py', 'requirements.txt', 'README.md',
-                 'night_files.py', 'night_files.js', 'mini_sync.py', 'dwarf_wire.py', 'dwarf_transfer.py',
+                 'night_files.py', 'night_files.js', 'mini_sync.py', 'vaonis.py', 'orion.py', 'orion_library.py', 'orion.js',
+                 'dwarf_wire.py', 'dwarf_transfer.py',
                  'planner.html', 'planner.js', 'field.js', 'sky.js', 'charts.js',
                  'balcony.js', 'photo.js', 'observatories.js', 'geolocation.js', 'geolocation.py',
                  'tz.js', 'tz-LICENSE.txt'):
@@ -22,10 +23,13 @@ def files():
         yield 'documentation/' + name + '.md'
     for guide in ('README.md', 'importazione-ios-telescopi.md', 'piani-notturni.md'):
         yield 'documentation/night-plans/' + guide
-    # Include the illustrated RC4 chapters, keeping the older stable manual
-    # separate from the beta package.
+    # Older setup and balcony lessons are still referenced from the phone docs.
+    yield 'documentation/guide/AstroScope_Guide.pdf'
     for language in ('EN', 'IT'):
         yield f'documentation/guide/AstroScope_Mini_Sync_RC4_{language}.pdf'
+        for model in ('DWARF_Mini', 'Vespera_Passengers'):
+            for ext in ('md', 'pdf'):
+                yield f'documentation/guide/{model}_{language}.{ext}'
     for folder in ('config','catalogs','astronomy','models','analysis'):
         for file in (ROOT / folder).rglob('*.py'):
             if '__pycache__' not in file.parts:

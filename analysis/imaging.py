@@ -121,7 +121,7 @@ def best_slot(obj, periods, remaining, cycle, partial=False):
     """
     profile = planning_profile.get()
     if profile is not None:
-        return profile.mini_best_slot(obj, periods, remaining, cycle, partial)
+        return profile.best_slot(obj, periods, remaining, cycle, partial)
     if not remaining:
         return None
     opts = imaging_options()

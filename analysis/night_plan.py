@@ -18,7 +18,7 @@ from catalogs import get_objects_from_catalog, get_object_by_name
 from config import settings
 from models import SchedulingStrategy
 from utilities.time_sim import get_current_datetime
-from .imaging import describe_imaging, imaging_options
+from .imaging import describe_imaging, imaging_options, planning_profile
 from .mosaic_analysis import create_mosaic_groups
 from .reporting import ReportGenerator
 from .scheduling import combine_objects_and_groups, generate_observation_schedule
@@ -117,6 +117,9 @@ def build_night_plan(evening=None, *, now=None, objects=None, multi_night=True,
         evening = start.date() - timedelta(days=int(start.hour < 12))
     else:
         start, end = find_configured_twilight(evening)
+    profile = planning_profile.get()
+    if profile is not None:
+        profile.prepare_night(evening, now)
     try:
         sunset, sunrise = find_sunset_sunrise(evening)
     except NoSolarEventError:
@@ -175,6 +178,14 @@ def build_night_plan(evening=None, *, now=None, objects=None, multi_night=True,
         groups = [group for group in groups if group.sufficient_time]
     targets = groups if mosaic_only else combine_objects_and_groups(
         visible, groups, strategy, no_duplicates)
+    # Keep every visible group available to Targets, Sky and Charts, even
+    # when the device cannot schedule it. Only bookable groups can suppress
+    # their individual members in the scheduler.
+    bookable = targets
+    if profile is not None:
+        eligible = [group for group in groups if profile.keep_group(group)]
+        bookable = eligible if mosaic_only else combine_objects_and_groups(
+            visible, eligible, strategy, no_duplicates)
 
     report = ReportGenerator(start, settings.DEFAULT_LOCATION, end, use_margins, evening)
     reported = visible if opts else candidates
@@ -194,7 +205,7 @@ def build_night_plan(evening=None, *, now=None, objects=None, multi_night=True,
     schedules = {}
     for mode in SchedulingStrategy:
         schedules[mode] = generate_observation_schedule(
-            targets, start, end, strategy=mode, use_margins=use_margins,
+            bookable, start, end, strategy=mode, use_margins=use_margins,
             multi_night=multi_night)
         report.generate_schedule_section(schedules[mode], mode)
 
