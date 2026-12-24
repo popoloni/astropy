@@ -18,22 +18,6 @@
   <link rel="preload" href="assets/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
-  <style>
-    #beta { max-width: 595px; margin: 34px auto 0; padding-top: 24px; border-top: 1px solid var(--line); scroll-margin-top: 18px }
-    #beta h3 { font-size: 21px; letter-spacing: -.025em }
-    #beta p { margin: 9px auto 5px; max-width: 48ch; font-size: 16px; line-height: 1.5; color: #b8c2d0; text-wrap: pretty }
-    #beta .text-link { color: var(--mint); font-weight: 580 }
-    #beta .text-link:hover { color: white }
-    #beta .guides { display: flex; justify-content: center; flex-wrap: wrap; gap: 0 22px; margin: 3px auto 0 }
-    #beta .guides a { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; font-size: 15px; font-weight: 500; text-decoration: underline; text-underline-offset: .25em }
-    #beta .guides a:hover { color: var(--mint) }
-    #beta .actions { margin: 20px auto 12px; row-gap: 13px }
-    #beta .beta-note { margin-top: 20px; font-size: 15px }
-    #beta .guides:not(.general) a { color: var(--mint); font-weight: 580 }
-    #beta .general a { font-size: 14px }
-    #beta small { margin-top: 0; text-wrap: balance }
-    #beta + .instructions { margin-top: 45px }
-  </style>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -65,7 +49,9 @@
             <a class="pill" href="https://www.icloud.com/shortcuts/2cfccfbdfae64e3aad127578db3b48a3" aria-label="Install AstroScope Stable via iCloud Shortcuts"><svg class="icon" aria-hidden="true"><use href="#cloud"/></svg>Install AstroScope</a>
             <a class="text-link" href="#features">Features <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
           </div>
-          <small>Both shortcuts require <a href="https://apps.apple.com/app/pythonista-3/id1085978097"><u>Pythonista&nbsp;3.4</u></a><br><a href="#download"><u>Setup &amp; ZIP for Pythonista or Juno 5</u></a> &nbsp;·&nbsp; <a href="#beta"><u>Try the beta</u></a></small>
+          <small>Both shortcuts require <a href="https://apps.apple.com/app/pythonista-3/id1085978097"><u>Pythonista&nbsp;3.4</u></a><br><a href="#download"><u>Setup &amp; ZIP for Pythonista or Juno 5</u></a><br>
+            <a class="beta-jump" href="#beta">Beta RC5 · DWARF Mini &amp; Vespera Passengers <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></a>
+          </small>
         </div>
         <div class="phone">
           <div class="glass">
@@ -172,24 +158,38 @@
       </div>
       <small>Stable 1.4.2 &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.2-iOS.zip" download>Download&nbsp;ZIP&nbsp;(10.7&nbsp;MB)</a> &nbsp;·&nbsp; <a href="downloads/AstroScope-Balcony-1.4.2-iOS.zip.sha256" download>SHA-256</a></small>
       <section id="beta" aria-labelledby="beta-title">
-        <h3 id="beta-title">AstroScope Beta · Mini Sync RC4</h3>
-        <p>Plan up to six objects per night with the DWARF Mini in Alt/Az. Set a minimum imaging time, read existing plans and schedule the next fields after the last booking.</p>
+        <h3 id="beta-title">AstroScope 1.5.0 beta 1 <span>· RC5</span></h3>
+        <p>Plan offline in Pythonista or Juno. Choose your telescope, then open <strong>Plan → Tonight</strong>.</p>
         <div class="actions">
-          <a class="pill" href="downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip" download>Download Beta ZIP&nbsp;·&nbsp;1.3 MB</a>
+          <a class="pill" href="downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip" download>Download Beta ZIP · 15.2 MB</a>
           <a class="text-link" href="https://www.icloud.com/shortcuts/e27d26e349a34d9b8faa49fccff4ca7c"><svg class="icon" aria-hidden="true"><use href="#cloud"/></svg>Install AstroScope Beta</a>
         </div>
-        <small>1.5.0 beta 1 · <a href="downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip.sha256" download>SHA-256</a> · <a href="https://github.com/popoloni/astropy/tree/feature/1.5.0-beta.1">Beta on GitHub</a></small>
-        <p class="beta-note">Already using the Beta shortcut? Run it online to update. RC4 is built in. Under Plan → Tonight, look for Mini Sync · RC4.</p>
-        <div class="guides" role="group" aria-label="Mini Sync RC4 illustrated chapters">
-          <a href="downloads/AstroScope_Mini_Sync_RC4_EN.pdf" hreflang="en" type="application/pdf" target="_blank" rel="noopener">RC4 guide (PDF) <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
-          <a href="downloads/AstroScope_Mini_Sync_RC4_IT.pdf" lang="it" hreflang="it" type="application/pdf" target="_blank" rel="noopener">Manuale RC4 (PDF) <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+        <small><a href="downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip.sha256" download aria-label="SHA-256 for the RC5 beta ZIP">SHA-256</a> &nbsp;·&nbsp; <a href="https://github.com/popoloni/astropy/releases/tag/v1.5.0-beta.1-rc5">RC5 on GitHub</a></small>
+        <div class="beta-scopes">
+          <article aria-labelledby="mini-title">
+            <h4 id="mini-title">DWARF Mini <span>Mini Sync RC4</span></h4>
+            <p>Read the queue over local Wi-Fi and schedule up to six targets per night in Alt/Az. Direct scheduling is experimental.</p>
+            <p><strong>Sending allows automatic movement.</strong> Stay with the Mini and keep DWARFLAB ready to stop it.</p>
+            <div class="guides">
+              <a href="downloads/DWARF_Mini_EN.pdf" aria-label="DWARF Mini guide, English PDF" hreflang="en" type="application/pdf" target="_blank" rel="noopener">English PDF <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+              <a href="downloads/DWARF_Mini_IT.pdf" aria-label="Manuale DWARF Mini, PDF italiano" lang="it" hreflang="it" type="application/pdf" target="_blank" rel="noopener">Italiano PDF <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+            </div>
+          </article>
+          <article aria-labelledby="passenger-title">
+            <h4 id="passenger-title">Vespera Passengers <span>V2.6</span></h4>
+            <p>Save a generic draft (A), link it to your instrument and filter (B), or add new multi-night captures to a linked draft (C).</p>
+            <p>Online sync is optional and uses your Vaonis account through a non-public service. <strong>Starting the plan separately in Singularity can erase previous results.</strong></p>
+            <div class="guides">
+              <a href="downloads/Vespera_Passengers_EN.pdf" aria-label="Vespera Passengers guide, English PDF" hreflang="en" type="application/pdf" target="_blank" rel="noopener">English PDF <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+              <a href="downloads/Vespera_Passengers_IT.pdf" aria-label="Manuale Vespera Passengers, PDF italiano" lang="it" hreflang="it" type="application/pdf" target="_blank" rel="noopener">Italiano PDF <svg class="icon" aria-hidden="true"><use href="#out"/></svg></a>
+            </div>
+          </article>
         </div>
-        <small>Use these illustrated chapters for Mini scheduling. They replace the Mini instructions in the general guides.</small>
-        <div class="guides general" role="group" aria-label="AstroScope 1.5.0 beta 1 general guides">
+        <div class="guides general" role="group" aria-label="General beta guides">
           <a href="downloads/AstroScope_Guide_1_5_0_beta1.pdf" hreflang="en" type="application/pdf" target="_blank" rel="noopener">General guide (EN)</a>
           <a href="downloads/AstroScope_Manuale_1_5_0_beta1.pdf" lang="it" hreflang="it" type="application/pdf" target="_blank" rel="noopener">Manuale generale (IT)</a>
         </div>
-        <small>Direct Mini scheduling is experimental. Stay with the telescope and keep the DWARFLAB app available.</small>
+        <small>Already have the Beta shortcut? Run it online to update.</small>
       </section>
       <div class="instructions">
         <h3>Getting started</h3>
@@ -214,7 +214,7 @@
           <summary>Plan your first night</summary>
           <p>Open <strong>Setup → Observatories</strong>. Select a location or tap <strong>Add</strong>. Check the time zone, elevation and Bortle class. Choose a balcony and tripod position, then tap <strong>Use this position</strong>.</p>
           <p>Choose your telescope and mount in <strong>Setup</strong> and tap <strong>View updated night</strong>. In <strong>Balcony → Opening</strong>, measure the view from the lens and tap <strong>Apply &amp; replan</strong>. Choose an object in <strong>Targets</strong> to see it on the map.</p>
-          <p>AstroScope calculates a plan. Use your telescope’s own app for alignment, pointing and capture.</p>
+          <p>With Stable, program the night in your telescope’s own app. For the DWARF Mini or Vespera Passengers, see the <a class="beta-jump" href="#beta">beta transfer guides</a>.</p>
         </details>
         <details>
           <summary>Update a manual installation</summary>

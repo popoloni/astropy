@@ -90,6 +90,10 @@ h1 span {
   font-weight: 410; letter-spacing: -.024em; max-width: 21.3em; color: #d3dae7; text-wrap: balance;
 }
 .pitch small { color: #c9d2dd; text-shadow: 0 1px 5px #010309, 0 0 16px #010309; text-wrap: balance }
+.beta-jump { color: var(--mint); font-weight: 570 }
+.beta-jump:hover { color: white; text-decoration: underline; text-underline-offset: .2em }
+.pitch .beta-jump { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-size: clamp(13px,1.1vw,15px); letter-spacing: -.015em }
+.pitch .beta-jump .icon { flex: none }
 .phone {
   --w: clamp(254px,min(27vw,35vh),365px);
   --w: clamp(254px,min(27vw,35svh),365px);
@@ -181,7 +185,33 @@ figcaption span { padding: 0 4px }
 #download .actions { justify-content:center }
 #download small a { text-decoration: underline; text-underline-offset: .2em }
 strong { font-weight: 550; color: #f0f3f8 }
+#beta {
+  max-width: 800px; margin: 42px auto 0; padding-top: 34px;
+  border-top: 1px solid var(--line); scroll-margin-top: 18px;
+}
+#beta h3 { font-size: clamp(23px,3vw,30px); text-wrap: balance }
+#beta h3 span, #beta .text-link, .beta-scopes .guides { color: var(--mint) }
+#beta p { font-size: 15px; line-height: 1.52; letter-spacing: -.01em; color: #b8c2d0; text-wrap: pretty }
+#beta > p { font-size: 16px; max-width: 48ch; margin: 12px auto 0; text-wrap: balance }
+#beta .actions { margin: 22px auto 10px; row-gap: 4px }
+#beta small { margin-top: 0; text-wrap: balance }
+#beta .text-link:hover, #beta .guides a:hover, #beta small a:hover { color: white }
+.beta-scopes { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); margin: 32px 0 14px; text-align: left }
+.beta-scopes article { display: flex; flex-direction: column; padding: 0 clamp(20px,3vw,35px) }
+.beta-scopes article + article { border-left: 1px solid var(--line) }
+.beta-scopes h4 {
+  margin: 0; display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap;
+  font-size: 20px; letter-spacing: -.03em; font-weight: 590;
+}
+.beta-scopes h4 span { font-size: 14px; color: var(--mint); font-weight: 525; letter-spacing: -.01em }
+.beta-scopes p { margin: 10px 0 0 }
+#beta .guides { display: flex; align-items: center; flex-wrap: wrap; gap: 0 22px; font-size: 15px; font-weight: 540 }
+#beta .guides a { display: inline-flex; align-items: center; min-height: 44px; gap: 5px; text-decoration: underline; text-underline-offset: .24em }
+#beta .guides .icon { width: .87em; height: .87em }
+.beta-scopes .guides { margin-top: auto; padding-top: 5px }
+#beta .general { justify-content: center; font-size: 14px; font-weight: 470; color: #c1c8d3 }
 .instructions { margin: 80px auto 0; max-width: 760px; text-align:left }
+#beta + .instructions { margin-top: 50px }
 h3 { font-size: 30px; letter-spacing: -.038em; font-weight: 600 }
 .instructions > p { margin: 12px 0 22px; font-size: 17px }
 .instructions summary { font-size: 19px }
@@ -258,6 +288,12 @@ footer .wrap div { gap: 22px; flex-wrap: wrap }
   .intro { margin-block: 18px 26px }
   .viewfinder { margin-top:28px }
   #download img { width: 48px; margin-bottom: 15px }
+  #beta { margin-top: 32px; padding-top: 28px }
+  #beta .actions { margin: 18px auto 4px }
+  .beta-scopes { grid-template-columns: 1fr; margin: 25px auto 0; max-width: 440px; gap: 13px }
+  .beta-scopes article { padding: 0 }
+  .beta-scopes article + article { border: 0; border-top: 1px solid var(--line); padding-top: 20px }
+  #beta .general { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; column-gap: 15px }
   .instructions { margin-top: 62px }
   .instructions > p { font-size: 16px }
   .instructions summary { font-size: 17px }
