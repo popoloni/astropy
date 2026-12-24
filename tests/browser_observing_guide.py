@@ -143,18 +143,27 @@ def exercise(page, dest):
     page.select_option('#kind', 'all')
     page.select_option('#at', '')
     page.select_option('#sort', 'score')
-    loc('#list > details > summary').filter(has_text=M3).tap()
     info = '#list > details[open] > .info'
+    # Test the best block on an eligible field, then a short remaining goal on M3.
+    floor = js('plan.deep.minMinutes')
+    eligible = names['NGC 1746']
+    loc('#list > details > summary').filter(has_text=eligible['name']).tap()
+    best = eligible['imaging']['best']
+    assert best[1] - best[0] >= floor - .001
+    assert any(a-.001 <= best[0] < best[1] <= b+.001 for a,b,*_ in eligible['windows'])
+    expect(loc(info)).to_contain_text(' – '.join(best[2:]))
+    loc('#list > details > summary').filter(has_text=eligible['name']).tap()
+    loc('#list > details > summary').filter(has_text=M3).tap()
     expect(loc(info)).to_contain_text('02:02 CET – 07:24 CET')
     m3 = names[M3]
     assert m3['frames'] > 0 and m3['panels'] == 1
     assert abs(m3['frames'] * js('plan.imaging.frame') - m3['exposure'] * 3600) < .001
     expect(loc(info)).to_contain_text(f"{m3['frames']} frames")
-    best = m3['imaging']['best']
-    assert any(a-.001 <= best[0] < best[1] <= b+.001 for a,b,*_ in m3['windows'])
-    expect(loc(info)).to_contain_text(' – '.join(best[2:]))
+    assert floor == 90 and 0 < m3['imaging']['remaining'] < floor * 60
+    assert m3['imaging']['best'] is None
+    expect(loc(info)).to_contain_text(f'remaining integration below {floor} min')
     assert loc(info+' .alt-chart svg').count() == 1
-    capture('target-detail', M3 + f" · 02:02–07:24 CET, {m3['frames']} frames, best " + '–'.join(best[2:]),
+    capture('target-detail', M3 + f" · 02:02–07:24 CET, {m3['frames']} frames, " + m3['imaging']['reason'],
             '#list > details[open]')
     coordinates = loc(info+' details').filter(has_text='Time, altitude and azimuth')
     coordinates.locator('summary').tap()
@@ -194,6 +203,9 @@ def exercise(page, dest):
             page.select_option('#strategy', choice)
             slots = js('key=>plan.schedules[key]', choice)
             counts[choice] = len(slots)
+            if not mosaics:
+                assert len(slots) <= js('plan.deep.maxObjects') == 6
+                assert all(slot[1] - slot[0] >= floor - .001 and slot[4] != M3 for slot in slots)
             assert loc('#slots article').count() == len(slots)
             assert loc('#slots article strong').all_text_contents() == [s[4] for s in slots]
             assert loc('#budget').inner_text().startswith(str(len(slots))+' blocks')

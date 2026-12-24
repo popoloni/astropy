@@ -1,10 +1,14 @@
-# AstroScope 1.5.0 beta 1 for iPhone and iPad
+# AstroScope 1.5.0 beta 1 · Mini Sync RC4 for iPhone and iPad
 
-**Beta:** run this folder, not the stable download. See [Night files and telescope transfer](../documentation/night-plans/README.md) for Plan → Tonight, read-only status, and experimental Mini scheduling. Never leave an unverified schedule unattended.
+**[Beta ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip)** · [Beta shortcut](https://popoloni.github.io/astropy/#beta) · [RC4 guide](../documentation/guide/AstroScope_Mini_Sync_RC4_EN.pdf) · [Manuale RC4](../documentation/guide/AstroScope_Mini_Sync_RC4_IT.pdf)
+
+The standard **mobile_app/main.py** entry point includes RC4. Close any running session before updating. For a manual install, extract the ZIP in a separate writable folder. Keep your previous folder and its local files until you have checked your saved settings and any pending transfer. If a transfer is uncertain, verify it in the installation that created the receipt before changing folders.
+
+Select DWARF Mini in Alt/Az and look for **Min. integrazione** and **Max oggetti / notte** in Setup. Go to **Plan → Tonight → Mini Sync · RC4** for [night files and supervised scheduling](../documentation/night-plans/README.md). Sending a plan authorizes automatic movement. Remain with the instrument during tests.
 
 Plan a night around the opening your camera can actually see. AstroScope runs locally in **Pythonista 3.4** or **Juno 5**. You can plan offline. Use the telescope's own controller for alignment, pointing and capture.
 
-**[Previous stable iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)** · [AstroScope website](https://popoloni.github.io/astropy/) · [Illustrated app manual (PDF)](../documentation/guide/AstroScope_Guide.pdf) · [Measure your balcony](../documentation/BALCONY.md) · [Check your camera](../documentation/INSTRUMENTS.md) · [Plan exposures](../documentation/EXPOSURE.md)
+**[Previous stable iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)** · [AstroScope website](https://popoloni.github.io/astropy/) · [Illustrated app manual (PDF)](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf) · [Measure your balcony](../documentation/BALCONY.md) · [Check your camera](../documentation/INSTRUMENTS.md) · [Plan exposures](../documentation/EXPOSURE.md)
 
 ## Start here
 
@@ -19,7 +23,7 @@ Leave the script running. If the page does not appear, use the **complete addres
 
 ## Set up your observing spot
 
-Open **Setup → Observatories**. Select an existing location or use **Add** in the appropriate section. The [manual](../documentation/guide/AstroScope_Guide.pdf) illustrates these steps on pages 56–61.
+Open **Setup → Observatories**. Select an existing location or use **Add** in the appropriate section. The [manual](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf) illustrates these steps on pages 56–61.
 
 1. **Location** is the address. On site, tap **Use current location** and allow access, or enter latitude and longitude in decimal degrees. Use negative values for south or west. Check the elevation in metres, the Bortle class and the suggested time zone, then tap **Save location**. A new location starts with a full sky.
 2. **Balcony** is the opening. Rename **Main balcony** with **Edit** or **Add** a second balcony at the same address. Both share the location's time zone and sky brightness. Use a new location for a different address.

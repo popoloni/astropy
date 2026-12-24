@@ -13,7 +13,7 @@ DESKTOP = {'astropy', 'astroplan', 'ephem', 'erfa', 'scipy', 'numpy', 'skyfield'
 def files():
     yield from ('config.json', 'scope_data.json', 'utilities/__init__.py', 'utilities/time_sim.py')
     for item in ('main.py', 'ios_app.py', 'preferences.py', 'wiki.js', '__init__.py', 'requirements.txt', 'README.md',
-                 'night_files.py', 'night_files.js', 'dwarf_wire.py', 'dwarf_transfer.py',
+                 'night_files.py', 'night_files.js', 'mini_sync.py', 'dwarf_wire.py', 'dwarf_transfer.py',
                  'planner.html', 'planner.js', 'field.js', 'sky.js', 'charts.js',
                  'balcony.js', 'photo.js', 'observatories.js', 'geolocation.js', 'geolocation.py',
                  'tz.js', 'tz-LICENSE.txt'):
@@ -22,10 +22,10 @@ def files():
         yield 'documentation/' + name + '.md'
     for guide in ('README.md', 'importazione-ios-telescopi.md', 'piani-notturni.md'):
         yield 'documentation/night-plans/' + guide
-    # A fresh manual can itself be generated from a test ZIP before it exists.
-    manual = 'documentation/guide/AstroScope_Guide.pdf'
-    if (ROOT / manual).is_file():
-        yield manual
+    # Include the illustrated RC4 chapters, keeping the older stable manual
+    # separate from the beta package.
+    for language in ('EN', 'IT'):
+        yield f'documentation/guide/AstroScope_Mini_Sync_RC4_{language}.pdf'
     for folder in ('config','catalogs','astronomy','models','analysis'):
         for file in (ROOT / folder).rglob('*.py'):
             if '__pycache__' not in file.parts:

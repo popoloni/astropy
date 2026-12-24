@@ -9,7 +9,7 @@ from pathlib import Path
 import secrets
 from threading import Thread, Event, Lock
 from config import session
-from mobile_app import geolocation, preferences
+from mobile_app import geolocation, preferences, mini_sync
 from mobile_app.preferences import display_file, red_enabled, set_display
 from urllib.parse import parse_qs, urlsplit
 
@@ -160,9 +160,10 @@ class NightResult(dict):
     snapshots = None
 
 
+@mini_sync.with_planning
 def calculate(params):
     evening = date.fromisoformat(params['date']) if params.get('date') else None
-    with _selection(params, active=True) as (revision, record):
+    with _selection(params, active=True) as (revision, record), mini_sync.profile():
         catalog = night_plan.get_objects_from_catalog()
         plan = build_night_plan(
             evening, objects=catalog, use_margins=False, mosaic=settings.MOSAIC_ENABLED,

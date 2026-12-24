@@ -9,7 +9,9 @@ import re
 import secrets
 import tempfile
 import threading
-import time
+import uuid
+
+from mobile_app import mini_sync
 
 from analysis import plan_export as export
 from config import session
@@ -103,14 +105,29 @@ def passenger(host):
     return dict(message='\n'.join(lines))
 
 
-class Transfers:
+class Transfers(mini_sync.MiniTransfers):
     def __init__(self):
         self.lock = threading.Lock()
         self.pending = None
-        self.client = secrets.token_hex(16)
+        self.client = str(uuid.uuid4())
 
     def handle(self, body, jobs, decode):
         action = body['action']
+        # Recovery is read-only and available without the original job.
+        if body.get('action') in ('recover','queue'):
+            mini_sync.need(self.lock.acquire(blocking=False), 'Operazione in corso.')
+            try:
+                snapshot = None
+                if body['action'] == 'queue':
+                    with jobs.lock:
+                        job = jobs.jobs.get(body.get('job'))
+                        if job and job[1].is_set():
+                            snapshots = getattr(job[2][0], 'snapshots', None)
+                            if snapshots:
+                                snapshot = snapshots.get(body.get('strategy'))
+                return self.mini(body['action'], body, snapshot, None, decode)
+            finally:
+                self.lock.release()
         folder = session.STORE.parent / 'Exports'
         if folder.is_symlink():
             raise ValueError('Use a regular Exports folder')
@@ -136,9 +153,9 @@ class Transfers:
                 current = dict(match, blocks=[b for b in match['blocks'] if b['id'] in ids])
                 archived = {k:v for k,v in plan.items() if k not in ('id', 'generatedUTC')}
                 if json.dumps(archived, sort_keys=True) == json.dumps(current, sort_keys=True):
-                    return dict(text=export.sheet(current), restore=ids,
+                    return dict(text=mini_sync.sheet(current), restore=ids,
                                 message='Matches Tonight. Selection restored. Review before transfer.')
-            return dict(text=export.sheet(plan), message='Saved draft · read only. Recalculate the same night and strategy to restore.')
+            return dict(text=mini_sync.sheet(plan), message='Saved draft · read only. Recalculate the same night and strategy to restore.')
         with jobs.lock:
             job = jobs.jobs.get(body['job'])
             if not job or not job[1].is_set():
@@ -159,7 +176,7 @@ class Transfers:
             raise ValueError('Setup changed. Recalculate this night.')
         if action == 'preview':
             rows = export.review(plan)
-            return dict(text=export.sheet(plan), warnings=sum(bool(b['issues']) for b in rows),
+            return dict(text=mini_sync.sheet(plan), warnings=sum(bool(b['issues']) for b in rows),
                         count=len(rows), eligible=not any(b['issues'] for b in rows))
         if action == 'save':
             key = secrets.token_hex(8)
@@ -168,7 +185,7 @@ class Transfers:
             return dict(message='Saved in Exports/' + name)
         if action == 'inspect' and plan['scope'] == export.PASSENGER:
             return passenger(body['host'])
-        if plan['scope'] != export.MINI or action not in ('inspect','sync','recover'):
+        if plan['scope'] != export.MINI or action not in ('inspect','sync'):
             raise ValueError('Unsupported action')
         if not self.lock.acquire(blocking=False):
             raise ValueError('Transfer already in progress')
@@ -176,82 +193,3 @@ class Transfers:
             return self.mini(action, body, plan, result.site, decode)
         finally:
             self.lock.release()
-
-    def mini(self, action, body, plan, site, decode):
-        from mobile_app import dwarf_transfer as mini, dwarf_wire
-        host = dwarf_wire.local_address(body['host'])
-        receipt = session.STORE.parent / '.night-transfer' / 'latest.json'
-        old = decode(receipt.read_bytes()) if receipt.exists() else {}
-        pending, self.pending = self.pending, None
-        if action == 'sync':
-            if old.get('status') == 'uncertain':
-                raise ValueError('Resolve the previous transfer first')
-            if (not pending or pending['token'] != body.get('token') or pending['host'] != host
-                    or pending['plan'] != plan or pending['job'] != body['job']
-                    or time.monotonic() > pending['expiry'] or body.get('confirm') is not True):
-                raise ValueError('Review the device and confirm again')
-        with dwarf_wire.connect(host, self.client) as link:
-            control, identity, existing = mini.inspect(link)
-            if action == 'recover':
-                if (not identity or old.get('device') != identity[0][-6:]
-                        or old.get('status') not in ('verified', 'uncertain')):
-                    raise ValueError('No matching receipt for this device')
-                saved = old['schedule']
-                saved['tasks'] = [tuple(item) for item in saved['tasks']]
-                saved['params'].update(latitude=site[0], longitude=site[1])
-                mini.verify(link, saved)
-                return self.finish(receipt, identity, saved, 'verified')
-            now = int(time.time())
-            if action == 'inspect':
-                info = ['Mini · ' + ('Host' if control else 'No confirmed control'),
-                        f'{len(existing)} schedules · firmware and clock: check on device']
-                for p in existing[:10]:
-                    start = datetime.fromtimestamp(p['start'], timezone.utc).isoformat()
-                    end = datetime.fromtimestamp(p['end'], timezone.utc).isoformat()
-                    info.append(f"{p['name']} · {p['id']} · {start} → {end} · state {p['state']}")
-                if old.get('status') == 'uncertain':
-                    info.append('Uncertain transfer: verify last receipt before scheduling.')
-                elif not identity:
-                    info.append('No identifiable native reference schedule. Read only.')
-                elif control:
-                    info.append(f'Device …{identity[0][-6:]} · hardware {identity[1]}')
-                    try:
-                        schedule = mini.native(plan, site, self.client + str(time.time_ns()//1000000),
-                                               identity[1], now)
-                        mini.available(schedule, existing, time.time())
-                    except ValueError as exc:
-                        info.append(str(exc))
-                    else:
-                        token = secrets.token_urlsafe(24)
-                        self.pending = dict(token=token, expiry=time.monotonic()+120, host=host,
-                                            identity=identity, schedule=schedule, plan=plan, job=body['job'])
-                        zone = timezone_for(plan['timezone'])
-                        info.append(schedule['name'] + ' · exact device intervals:')
-                        for row, (_, task) in zip(plan['blocks'], schedule['tasks']):
-                            times = [datetime.fromtimestamp(task[k], zone).isoformat()
-                                     for k in ('startTime', 'endTime')]
-                            info.append(row['name'] + ': ' + ' → '.join(times))
-                        return dict(message='\n'.join(info), token=token)
-                return dict(message='\n'.join(info))
-            if not control or not identity or identity != pending['identity']:
-                raise ValueError('Device or control changed')
-            schedule = pending['schedule']
-            mini.available(schedule, existing, time.time())
-            if session.read_store()['revision'] != plan['revision']:
-                raise ValueError('Setup changed')
-            self.finish(receipt, identity, schedule, 'uncertain')
-            try:
-                status = mini.sync(link, schedule)
-            except Exception:
-                status = 'uncertain'
-            return self.finish(receipt, identity, schedule, status)
-
-    @staticmethod
-    def finish(path, identity, schedule, status):
-        params = dict(schedule['params'])
-        del params['latitude'], params['longitude']
-        save(path, dict(status=status, timeUTC=time.time(), device=identity[0][-6:],
-                        schedule=dict(schedule, params=params)))
-        label = {'verified':'Verified on device', 'refused':'Refused — check conflicts',
-                 'uncertain':'Uncertain — verify receipt; do not resend'}[status]
-        return dict(message=label + ' · ' + schedule['id'])

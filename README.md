@@ -1,14 +1,22 @@
-# AstroScope 1.5.0 beta 1
+# AstroScope 1.5.0 beta 1 · Mini Sync RC4
 
-**Beta:** [Night files and telescope transfer](documentation/night-plans/README.md) for DWARF Mini and Vespera Passengers. Run this branch or its local iOS build; the public download below is the previous stable release. Experimental Mini scheduling is not hardware-certified.
+**[Download the beta for iOS](https://github.com/popoloni/astropy/raw/refs/heads/feature/1.5.0-beta.1/downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip)** · [SHA-256](downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip.sha256) · [Website and Beta shortcut](https://popoloni.github.io/astropy/#beta) · [Stable 1.4.2](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)
+
+**[Mini Sync RC4 illustrated guide](documentation/guide/AstroScope_Mini_Sync_RC4_EN.pdf)** · [Manuale italiano RC4](documentation/guide/AstroScope_Mini_Sync_RC4_IT.pdf) · [Full beta guides](https://popoloni.github.io/astropy/#beta) · [Night files and telescope transfer](documentation/night-plans/README.md)
+
+Mini Sync RC4 is built into the mobile beta. Run the usual Beta shortcut online or use the ZIP. If you tested the standalone RC4 script, retire it and launch the beta directly. Open **Plan → Tonight → Mini Sync · RC4** with DWARF Mini selected.
+
+- In **Setup** choose DWARF Mini in Alt/Az. **Auto** reserves at least 90 minutes of continuous imaging per object under Bortle 8–9 skies and 60 minutes elsewhere. A measured SQM takes precedence. Choose a cap of 1–6 objects across the night.
+- Read existing plans with **Piani sul Mini**. If necessary, recalculate after the last scheduled field. Check the selection again and review the local dates on both sides of midnight.
+- **Review plan** and **Check device** do not write to the telescope. A supervised send requires manual gain, single fields, a compatible synced reference and explicit confirmation. Verify any uncertain result before considering another send. Vespera Passenger supports status checks only.
 
 Plan a night of deep-sky photography from your balcony. AstroScope checks when the **whole camera frame** clears your walls, railing and ceiling, estimates how much exposure you need and proposes a sequence of targets. The telescope's own controller handles pointing and capture.
 
-**[AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip)** · [Website](https://popoloni.github.io/astropy/) · [Illustrated app manual (PDF)](documentation/guide/AstroScope_Guide.pdf) · [iPhone and iPad setup](mobile_app/README.md) · [Desktop quick start](documentation/user-guides/QUICK_START.md) · [All guides](documentation/README.md)
+[iPhone and iPad setup](mobile_app/README.md) · [Desktop quick start](documentation/user-guides/QUICK_START.md) · [All guides](documentation/README.md)
 
 ## Start on iPhone or iPad
 
-1. Use the iOS ZIP built from this branch for the beta (or the [1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) for stable) and extract it into a writable folder. Keep the entire folder together. If you use iCloud, wait for the files to download.
+1. Use the [RC4 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC4-iOS.zip) for the beta (or the [1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) for stable) and extract it into a writable folder. Keep the entire folder together. If you use iCloud, wait for the files to download.
 2. In **Pythonista 3.4**, run [mobile_app/main.py](mobile_app/main.py). In **Juno 5**, open the project folder, set the same file as the script target, run it and open **Output → Browser**. No package installation is needed on iOS.
 3. On first launch, **Sky** shows the current observing night for **Milano · Vespera Passenger · Alt/Az** with no target selected. Tap the active tab to get back to **Setup**. The app remembers your last working choices.
 4. In **Setup → Observatories**, choose or add your location, balcony and tripod position. Tap **Use this position**, choose your telescope and mount, then tap **View updated night**. In **Balcony**, [measure the opening](documentation/BALCONY.md) from the camera lens. The supplied limits are examples. Check the first and last exposures at each obstruction.
@@ -20,11 +28,11 @@ Leave the script running. **Full screen** expands the map within the host window
 
 Add a **Location** for a new address. At the site use **Use current location** or enter decimal coordinates. Verify the elevation, suggested time zone and Bortle class. For a second opening at the same address, add a **Balcony**. If you move the tripod between two marks on one balcony, add a **Tripod position**. Each position keeps separate openings and observing records for each telescope and mount.
 
-**Duplicate** copies openings and imaging settings. Accepted exposures and edge checks stay with the original. **Milano, Lozio and Cavriglia** are protected against deletion. See [the illustrated steps on pages 56–61](documentation/guide/AstroScope_Guide.pdf).
+**Duplicate** copies openings and imaging settings. Accepted exposures and edge checks stay with the original. **Milano, Lozio and Cavriglia** are protected against deletion. See [the illustrated steps on pages 56–61](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf).
 
 ## Start on a computer
 
-Download the [full source](https://github.com/popoloni/astropy/archive/refs/heads/main.zip) for the scripts. Use Python 3.10 or later and run commands from the folder containing `config.json`. To reproduce the manual's example, use the local **evening** of 17 December 2026. A report runs with the standard library when the system has time-zone data for the site.
+Download the [full source](https://github.com/popoloni/astropy/archive/refs/heads/feature/1.5.0-beta.1.zip) for the scripts. Use Python 3.10 or later and run commands from the folder containing `config.json`. To reproduce the manual's example, use the local **evening** of 17 December 2026. A report runs with the standard library when the system has time-zone data for the site.
 
 ```sh
 python3 astromultinightplanner.py --list-observatories

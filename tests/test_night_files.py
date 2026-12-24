@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import threading
 from unittest import TestCase
 from unittest.mock import patch, Mock
+from uuid import uuid4
 
 from analysis import plan_export as export
 from config import session
@@ -33,26 +34,40 @@ def example(duration=1800, scope=export.MINI):
 
 
 class Device:
-    """Respond to only the four permitted commands; keep the transmitted message."""
+    """Emulate T1 v3.2 responses, including an explicit hardware version zero."""
     def __init__(self):
         self.writes = 0
-        self.raw = pack((1,'ref'),(3,4),(4,'0123456789AB'),(5,1),(6,2),(15,1),(19,0))
+        self.client = uuid4().hex
+        self.deadline = float('inf')
+        self.mac = uuid4().hex[:12].upper()
+        self.raw = pack((1,'ref'),(3,4),(4,self.mac),(5,1),(6,2),(15,1),(18,1),(19,0))
         self.lose_reply = False
+        self.role = 0
 
-    def request(self, cmd, payload=b''):
+    def send(self, raw):
+        request = fields(raw)
+        cmd = one(request, 5)
+        payload = fields(one(request, 7, b''))
         if cmd == 16405:
-            return fields(pack((8,pack((1,b'')))))
-        if cmd == 16102:
-            return fields(pack((1,self.raw)))
-        if cmd == 16103:
-            assert one(fields(payload), 1, b'') == one(fields(self.raw), 1, b'')
-            return fields(pack((1,self.raw)))
-        assert cmd == 16100
-        self.writes += 1
-        self.raw = one(fields(payload), 1, b'') + pack((4,'0123456789AB'),(18,1))
-        if self.lose_reply:
+            response = pack((8,pack((1,pack((1,self.role))))))
+        elif cmd == 16102:
+            response = pack((1,self.raw))
+        elif cmd == 16103:
+            assert one(payload, 1, b'') == one(fields(self.raw), 1, b'')
+            response = pack((1,self.raw))
+        elif cmd == 16100:
+            self.writes += 1
+            self.raw = one(payload, 1, b'') + pack((4,self.mac),(18,1))
+            response = pack((1,self.raw))
+        else:
+            raise AssertionError(f'Unexpected command {cmd}')
+        self.response = fields(pack((1,3),(2,2),(3,4),(4,one(request,4)),(5,cmd),
+                                    (6,1),(7,response),(8,self.client)))
+
+    def receive(self):
+        if self.lose_reply and self.writes:
             raise TimeoutError()
-        return fields(pack((1,self.raw)))
+        return self.response
 
 
 class NightFiles(TestCase):
@@ -132,20 +147,38 @@ class NightFiles(TestCase):
         with patch('mobile_app.dwarf_wire.connect',return_value=nullcontext(device)), patch('time.time',return_value=NOW):
             token = self.invoke('inspect')['token']
             self.assertEqual(device.writes,0)
-            self.assertIn('Verified', self.invoke('sync',token=token,confirm=True)['message'])
-            with self.assertRaises(ValueError):
-                self.invoke('sync',token=token,confirm=True)
+            self.assertIn('VERIFICATO SUL MINI', self.invoke('sync',token=token,confirm=True)['message'])
+            self.assertEqual(one(fields(device.raw), 19, -1), 0)
+            self.assertEqual(one(fields(device.raw), 17), START)
+            self.assertIn('Conferma scaduta', self.invoke('sync',token=token,confirm=True)['message'])
             self.assertEqual(device.writes,1)
+
+    def test_after_midnight_keeps_evening_anchor(self):
+        device = Device()
+        block = self.plan['blocks'][0]
+        zone = files.timezone_for(self.plan['timezone'])
+        start, end = START + 1200, START + 3000
+        block.update(startUTC=start, endUTC=end,
+                     local=[datetime.fromtimestamp(t, zone).isoformat() for t in (start, end)])
+        with patch('mobile_app.dwarf_wire.connect', return_value=nullcontext(device)), patch('time.time', return_value=NOW):
+            token = self.invoke('inspect')['token']
+            self.assertIn('VERIFICATO SUL MINI', self.invoke('sync', token=token, confirm=True)['message'])
+        saved = fields(device.raw)
+        self.assertEqual((one(saved, 5), one(saved, 6)), (start, end))
+        anchor = one(saved, 17)
+        self.assertTrue(self.plan['nightUTC'][0] <= anchor < start)
+        self.assertEqual(datetime.fromtimestamp(anchor, zone).date().isoformat(), self.plan['evening'])
 
     def test_lost_reply_and_relaunch(self):
         device = Device()
         device.lose_reply = True
         with patch('mobile_app.dwarf_wire.connect',return_value=nullcontext(device)), patch('time.time',return_value=NOW):
             token = self.invoke('inspect')['token']
-            self.assertIn('Uncertain',self.invoke('sync',token=token,confirm=True)['message'])
+            self.assertIn('ESITO INCERTO',self.invoke('sync',token=token,confirm=True)['message'])
+            device.lose_reply = False
             self.server = files.Transfers()
             self.assertNotIn('token',self.invoke('inspect'))
-            self.assertIn('Verified',self.invoke('recover')['message'])
+            self.assertIn('VERIFICATO SUL MINI',self.invoke('recover')['message'])
             self.assertEqual(device.writes,1)
 
     def test_passenger_status_only(self):
@@ -163,11 +196,10 @@ class NightFiles(TestCase):
         device = Device()
         with patch('mobile_app.dwarf_wire.connect', return_value=nullcontext(device)), patch('time.time', return_value=NOW):
             token = self.invoke('inspect')['token']
-            device.raw = device.raw.replace(b'0123456789AB', b'1123456789AB')
-            with self.assertRaisesRegex(ValueError, 'Device or control changed'):
-                self.invoke('sync', token=token, confirm=True)
+            device.raw = device.raw.replace(device.mac.encode(), uuid4().hex[:12].upper().encode())
+            self.assertIn('Mini diverso', self.invoke('sync', token=token, confirm=True)['message'])
             self.assertEqual(device.writes, 0)
-            device.request = lambda cmd, payload=b'': {}
+            device.role = 1
             self.assertNotIn('token',self.invoke('inspect'))
 
     def test_rounding_and_dst(self):
@@ -222,7 +254,7 @@ class NightFiles(TestCase):
         self.assertEqual(sock.sendall.call_args.args[0][0],138)
 
     def test_real_planner(self):
-        for scope, count, short in [(export.MINI,13,4),(export.PASSENGER,10,3)]:
+        for scope, count, short in [(export.MINI,3,0),(export.PASSENGER,10,3)]:
             result = ios_app.calculate(dict(location='milano',scope=scope,position='main',
                 mount='altaz',date='2026-12-17',twilight='civil',frame=10,overhead=120,multi='1',dedup='1'))
             plan = result.snapshots['longest_duration']

@@ -1,6 +1,6 @@
 # Creare piani astronomici fuori dalle app Android
 
-> **Versione 1.5.0 beta 1:** [comandi implementati, limiti e collaudo](README.md). Le sezioni sotto descrivono la base 1.4.2 e il progetto originale. Per la beta prevalgono le istruzioni aggiornate; il collaudo sui dispositivi fisici è ancora da effettuare.
+> **Mini Sync RC4** · Per la beta attuale segui la [procedura aggiornata](README.md) e il [manuale illustrato](../guide/AstroScope_Mini_Sync_RC4_IT.pdf). Le sezioni seguenti documentano la base 1.4.2 e il progetto originale.
 
 Analisi dei sorgenti JADX disponibili: Singularity 1.40.7, DWARFLAB 3.5.1 e Seestar 3.5.0. [Inventario di 29 modelli e tag Protobuf](./formati-piani-notturni.json) · [Esportatore SQLite in sola lettura](./esporta-piani.sh).
 

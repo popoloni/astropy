@@ -1,5 +1,17 @@
 # Planning a balcony imaging session
 
+## DWARF Mini Alt/Az in the mobile beta
+
+[Illustrated RC4 guide](guide/AstroScope_Mini_Sync_RC4_EN.pdf) · [Manuale RC4](guide/AstroScope_Mini_Sync_RC4_IT.pdf)
+
+In **Setup**, set the observing date to the evening of the session. **Min. visible (h)** filters total visibility. **Min. integrazione** sets the shortest useful continuous imaging block. Setup time is separate. Two 50-minute windows can pass a one-hour visibility filter while neither can hold a 90-minute block.
+
+**Auto** uses 90 minutes at Bortle 8–9 and 60 minutes otherwise. A measured moonless SQM replaces the Bortle test, with 18.1 or lower selecting 90 minutes. A higher visibility threshold raises the automatic floor. Fixed choices of 60, 90, 120, 150, 180 or 240 minutes override the automatic floor. Single-frame duration and gain stay independent.
+
+All seven strategies enforce the minimum on remaining integration and on the scheduled block after rounding to full minutes and exposure cycles. **Best imaging window** with **Allow multi-night integration** may schedule part of a larger goal. The other strategies require the whole remaining goal. The mobile Mini profile excludes cropped fields, mosaics and repeat targets from automatic plans.
+
+**Max oggetti / notte** is a ceiling of one to six fields, initially six. Read **Piani sul Mini** and use **Ricalcola dopo l’ultimo piano** to allow for existing bookings and setup time. Review the refreshed selection before confirming. Fewer fields can fit when visibility, the Moon, available time or remaining exposure constrain the night.
+
 ## Before dusk
 
 1. In **Setup** choose the location, balcony, tripod position, telescope, mount and local evening. The observing date belongs to dusk, even if the best opportunity starts after midnight. Pick the twilight level and the minimum number of visible hours.

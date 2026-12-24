@@ -39,7 +39,12 @@ def generate_observation_schedule(objects, start_time, end_time,
     """
     from config import settings
     from .object_selection import calculate_object_score
+    from .imaging import planning_profile
 
+    profile = planning_profile.get()
+    if profile is not None:
+        return profile.mini_schedule(objects, start_time, end_time, strategy, min_duration,
+                                     max_overlap, use_margins, multi_night)
     opts = imaging_options()
     if strategy is None:
         strategy = settings.SCHEDULING_STRATEGY

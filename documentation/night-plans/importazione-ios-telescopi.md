@@ -1,6 +1,6 @@
 # Da AstroScope al telescopio con iPhone o iPad
 
-> **Versione 1.5.0 beta 1:** [comandi implementati, limiti e collaudo](README.md). Le sezioni sotto descrivono la base 1.4.2 e il progetto originale. Per la beta prevalgono le istruzioni aggiornate; il collaudo sui dispositivi fisici è ancora da effettuare.
+> **Mini Sync RC4** · Per la beta attuale segui la [procedura aggiornata](README.md) e il [manuale illustrato](../guide/AstroScope_Mini_Sync_RC4_IT.pdf). Le sezioni seguenti documentano la base 1.4.2 e il progetto originale.
 
 **Guida da campo · DWARF Mini e Vespera Passengers · 23 dicembre 2026**
 

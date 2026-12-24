@@ -4,6 +4,7 @@ Logged integration is accepted light-frame time at the same pointing. For
 mosaics the ledger assumes equal time per tile. The score is a relative
 planning preference, not a measured SNR or a weather prediction.
 """
+from contextvars import ContextVar
 from datetime import timedelta
 import math
 
@@ -106,6 +107,11 @@ def _unit(value):
     return min(1.0, max(0.0, value))
 
 
+# Optional device constraints are scoped to one calculation. Concurrent
+# requests, desktop callers and other instruments keep the generic planner.
+planning_profile = ContextVar('planning_profile', default=None)
+
+
 def best_slot(obj, periods, remaining, cycle, partial=False):
     """Highest-scoring unsplit block among feasible candidate integrations.
 
@@ -113,6 +119,9 @@ def best_slot(obj, periods, remaining, cycle, partial=False):
     boundary placements. Compare complete panel cycles only. Splitting a
     mosaic cycle would silently give some tiles more integration than others.
     """
+    profile = planning_profile.get()
+    if profile is not None:
+        return profile.mini_best_slot(obj, periods, remaining, cycle, partial)
     if not remaining:
         return None
     opts = imaging_options()
@@ -226,3 +235,6 @@ def describe_imaging(obj, night_start, multi_night):
             complete = best_slot(obj, periods, remaining, cycle, False) is not None
         obj.sufficient_time = complete and has_signal(obj)
         obj.is_multi_night_candidate = bool(multi_night and not complete)
+    profile = planning_profile.get()
+    if profile is not None:
+        profile.describe(obj)

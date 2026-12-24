@@ -1,5 +1,12 @@
 # AstroScope release history
 
+## AstroScope 1.5.0 beta 1 · Mini Sync RC4 · 24 December 2026
+
+- Integrated the tested standalone Mini Sync RC4 into the mobile app and its normal entry point.
+- All seven Mini Alt/Az strategies apply a continuous imaging minimum and a nightly cap. Saved choices, visible windows, setup time, full-minute exposure cycles and existing bookings are included.
+- Inspect the local queue, recalculate after the last booking and verify local night dates across midnight. A one-use confirmation is valid for three minutes. A separate readback can recover an uncertain result without another write.
+- Added [illustrated English](guide/AstroScope_Mini_Sync_RC4_EN.pdf) and [Italian](guide/AstroScope_Mini_Sync_RC4_IT.pdf) chapters and offline tests with simulated Mini responses.
+
 ## AstroScope Balcony 1.4.2
 
 [AstroScope 1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) · [Website](https://popoloni.github.io/astropy/) · [Illustrated manual](guide/AstroScope_Guide.pdf)

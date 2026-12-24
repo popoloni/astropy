@@ -1,8 +1,16 @@
 # AstroScope app manual
 
+## AstroScope 1.5.0 beta 1 · Mini Sync RC4
+
+[RC4 illustrated chapter](AstroScope_Mini_Sync_RC4_EN.pdf) · [Capitolo illustrato RC4](AstroScope_Mini_Sync_RC4_IT.pdf) · [Beta download and complete guides](https://popoloni.github.io/astropy/#beta)
+
+Use the RC4 chapter for Mini scheduling, queue checks, observing dates, transfer and recovery. It supersedes the earlier Mini instructions. The general beta guides cover the rest of the app in [English](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf) and [Italian](https://popoloni.github.io/astropy/downloads/AstroScope_Manuale_1_5_0_beta1.pdf).
+
+## Stable 1.4.2
+
 **[Open the illustrated manual (PDF)](AstroScope_Guide.pdf)** · [Look up a task by page](../README.md) · [Install the app](../../mobile_app/README.md)
 
-The 62-page manual covers AstroScope 1.4.2. Use the contents on page 2 or the bookmarks to reach all 59 illustrated lessons. The iOS release includes the PDF in `documentation/guide`.
+The 62-page manual covers AstroScope 1.4.2. Use the contents on page 2 or the bookmarks to reach all 59 illustrated lessons. The stable iOS release includes the PDF in `documentation/guide`.
 
 ## Add a location, balcony or tripod position
 

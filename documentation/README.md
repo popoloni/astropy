@@ -1,6 +1,12 @@
 # AstroScope documentation
 
-[1.5.0 beta 1: night files, device checks and field procedures](night-plans/README.md)
+## AstroScope 1.5.0 beta 1 · Mini Sync RC4
+
+[RC4 illustrated chapter](guide/AstroScope_Mini_Sync_RC4_EN.pdf) · [Capitolo illustrato RC4](guide/AstroScope_Mini_Sync_RC4_IT.pdf) · [Beta download and complete guides](https://popoloni.github.io/astropy/#beta)
+
+Use the RC4 chapter for Mini scheduling, queue checks, observing dates, transfer and recovery. It supersedes the earlier Mini instructions. The general beta guides cover the rest of the app in [English](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf) and [Italian](https://popoloni.github.io/astropy/downloads/AstroScope_Manuale_1_5_0_beta1.pdf).
+
+## Stable 1.4.2
 
 **[Read the illustrated app manual](guide/AstroScope_Guide.pdf)** · [iPhone and iPad guides](mobile-app/README.md) · [Run the scripts](user-guides/QUICK_START.md)
 
