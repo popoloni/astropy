@@ -69,7 +69,7 @@ Riferimento: [manuale ufficiale DWARF Mini, §§1.1.6–1.1.7 e 3.6.1–3.6.7](h
 
 ## 3. Vespera Passengers — trasferimento con Singularity
 
-> **Build sperimentale V2:** prima di trascrivere gli oggetti, prova la [creazione di una bozza dal profilo Singularity](README.md#orion) con Internet. Controlla in Singularity la durata minima, gli orari, lo strumento e il filtro. Non passare alla sezione B per il solo salvataggio.
+> **Beta RC5 · Passenger V2.6:** prima di trascrivere gli oggetti, prova la [creazione di una bozza nel profilo Singularity](README.md#orion) con Internet. Controlla in Singularity la durata minima, gli orari, lo strumento e il filtro. Non passare alla sezione B per il solo salvataggio.
 
 Riferimenti: [tutorial Plan My Night](https://support.vaonis.com/portal/en/kb/articles/plan-my-night-tutorial-24-3-2023), [guida Vaonis all’esecuzione](https://vaonis.com/blogs/travel-journal/a-comprehensive-guide-to-using-plan-my-night) e [Sky Map e opzioni avanzate](https://support.vaonis.com/portal/en/kb/articles/singularity-sky-map). Il flusso ordinario passa da Singularity: [FTP serve a recuperare immagini](https://support.vaonis.com/portal/en/kb/articles/will-we-be-able-to-connect-vespera-to-a-computer), non a caricare piani.
 

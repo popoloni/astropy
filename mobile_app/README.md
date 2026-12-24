@@ -1,6 +1,6 @@
 # AstroScope 1.5.0 beta 1 · RC5 for iPhone and iPad
 
-**[RC5 beta ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip)** · [Beta shortcut](https://popoloni.github.io/astropy/#beta) · [Night transfers](../documentation/night-plans/README.md) · [Stable setup reference](../documentation/guide/AstroScope_Guide.pdf)
+**[RC5 beta ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS-docs2.zip)** · [Beta shortcut](https://popoloni.github.io/astropy/#beta) · [Night transfers](../documentation/night-plans/README.md) · [Stable setup reference](../documentation/guide/AstroScope_Guide.pdf)
 
 | Telescope | English · PDF | Italiano · PDF |
 |---|---|---|

@@ -1,6 +1,6 @@
 # AstroScope 1.5.0 beta 1 · RC5
 
-**[Download the RC5 beta for iOS](https://github.com/popoloni/astropy/raw/refs/heads/feature/1.5.0-beta.1/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip)** · [SHA-256](downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip.sha256) · [Beta website & shortcut](https://popoloni.github.io/astropy/#beta) · [Stable 1.4.2](https://popoloni.github.io/astropy/#download)
+**[Download the RC5 beta for iOS](https://github.com/popoloni/astropy/raw/refs/heads/feature/1.5.0-beta.1/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS-docs2.zip)** · [SHA-256](downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS-docs2.zip.sha256) · [Beta website & shortcut](https://popoloni.github.io/astropy/#beta) · [Stable 1.4.2](https://popoloni.github.io/astropy/#download)
 
 | Telescope | English · PDF | Italiano · PDF |
 |---|---|---|
@@ -21,7 +21,7 @@ Plan a night of deep-sky photography from your balcony. AstroScope checks when t
 
 ## Start on iPhone or iPad
 
-1. Use the [RC5 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS.zip) for the beta (or the [1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) for stable) and extract it into a writable folder. Keep the entire folder together. If you use iCloud, wait for the files to download.
+1. Use the [RC5 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.5.0-beta.1-RC5-iOS-docs2.zip) for the beta (or the [1.4.2 iOS ZIP](https://popoloni.github.io/astropy/downloads/AstroScope-Balcony-1.4.2-iOS.zip) for stable) and extract it into a writable folder. Keep the entire folder together. If you use iCloud, wait for the files to download.
 2. In **Pythonista 3.4**, run [mobile_app/main.py](mobile_app/main.py). In **Juno 5**, open the project folder, set the same file as the script target, run it and open **Output → Browser**. No package installation is needed on iOS.
 3. On first launch, **Sky** shows the current observing night for **Milano · Vespera Passenger · Alt/Az** with no target selected. Tap the active tab to get back to **Setup**. The app remembers your last working choices.
 4. In **Setup → Observatories**, choose or add your location, balcony and tripod position. Tap **Use this position**, choose your telescope and mount, then tap **View updated night**. In **Balcony**, [measure the opening](documentation/BALCONY.md) from the camera lens. The supplied limits are examples. Check the first and last exposures at each obstruction.

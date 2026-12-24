@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import unittest
 from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 
 from utilities import build_ios
 
@@ -34,6 +35,21 @@ class DocumentationTest(unittest.TestCase):
                 stem = f'documentation/guide/{model}_{language}'
                 self.assertIn(stem+'.md',portable)
                 self.assertIn(stem+'.pdf',portable)
+                self.assertIn(stem+'.svg',portable)
+                source = (ROOT/(stem+'.md')).read_text(encoding='utf-8')
+                self.assertIn(f']({model}_{language}.svg)', source)
+                self.assertIn('## 9. FAQ', source)
+                diagram = ElementTree.parse(ROOT/(stem+'.svg'))
+                labels = [node.text for node in diagram.iter('{http://www.w3.org/2000/svg}text')]
+                if model == 'DWARF_Mini':
+                    route = ('AstroScope', 'DWARF Mini', 'DWARFLAB')
+                    self.assertIn('12 ore' if language == 'IT' else '12 hours', ' '.join(labels))
+                    self.assertIn('Continue Editing', source)
+                else:
+                    profile = 'Profilo remoto Vaonis' if language == 'IT' else 'Remote Vaonis profile'
+                    route = ('AstroScope', profile, 'Singularity', 'Vespera Passengers')
+                    self.assertIn('Start plan', ' '.join(labels))
+                self.assertEqual([line for line in labels if line in route], list(route))
                 pdf = (ROOT/(stem+'.pdf')).read_bytes()
                 self.assertTrue(pdf.startswith(b'%PDF-') and b'%%EOF' in pdf[-32:])
                 self.assertIn(model+'_'+language+'.pdf', (ROOT/'mobile_app/README.md').read_text(encoding='utf-8'))

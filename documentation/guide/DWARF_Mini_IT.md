@@ -4,11 +4,23 @@
 
 Con **Mini Sync · RC4** puoi preparare la notte offline e aggiungere un piano alla coda del DWARF Mini tramite Wi-Fi. Un piano può contenere più oggetti. **Invia al Mini** autorizza la ripresa automatica: non è un semplice salvataggio.
 
-**Hai già premuto Invia al Mini e manca la conferma?** Non premere di nuovo. Ricollega lo stesso Mini, apri la stessa installazione di AstroScope e scegli **Verifica ultimo invio**. Vedi la sezione 7.
+**Hai già premuto Invia al Mini e manca la conferma?** Non premere di nuovo. Ricollega lo stesso Mini, apri la stessa installazione di AstroScope e scegli **Verifica ultimo invio**. Vedi la sezione 8.
 
 [English](DWARF_Mini_EN.md) · [Esempi illustrati RC4](AstroScope_Mini_Sync_RC4_IT.pdf) · [Guida iOS](../../mobile_app/README.md)
 
-## 1. Avvia la beta e controlla la postazione
+## 1. Dal piano alla coda del Mini
+
+![AstroScope invia direttamente al DWARF Mini via Wi-Fi nelle 12 ore prima del primo campo. DWARFLAB legge la stessa coda e può risincronizzare un piano modificato.](DWARF_Mini_IT.svg)
+
+**Quando inviare.** Puoi calcolare la notte in anticipo. Se il primo campo selezionato inizia alle **04:53 del 25**, puoi inviare dalle **16:53 del 24** fino a prima delle 04:53. Dopo **Invia al Mini** non devi avviare il piano da DWARFLAB: il Mini può partire da solo.
+
+### Vuoi modificare un piano in attesa?
+
+1. Collega DWARFLAB allo stesso Mini. In **Programma → This Device** apri il piano e controlla data e campi. Per la sola verifica, fermati qui.
+2. Se disponibile, **Edit Schedule → Continue Editing** annulla la sincronizzazione precedente. Modifica, salva e premi di nuovo **Sync**. Il solo salvataggio non riprogramma il Mini.
+3. Attendi **Sync Complete** e controlla **To Be Commenced**. In AstroScope rileggi **Piani sul Mini**. Non reinviare la versione originale.
+
+## 2. Avvia la beta e controlla la postazione
 
 Estrai tutto lo ZIP della beta integrata in una cartella scrivibile. Se usi iCloud, attendi il download di tutti i file. Non serve installare pacchetti né avviare uno script RC4 separato. Prima di cambiare cartella o versione, risolvi eventuali invii incerti nella vecchia installazione.
 
@@ -24,7 +36,7 @@ Estrai tutto lo ZIP della beta integrata in una cartella scrivibile. Se usi iClo
 
 L’invio RC4 è sperimentale e riguarda solo il Mini in Alt/Az, con un campo nativo per oggetto. Per EQ, mosaici o ritagli usa DWARFLAB. Il modulo **Passenger V2.6** della stessa beta crea invece bozze nel profilo Singularity: l’account Vaonis e l’anticipo del Passenger non servono per il Mini.
 
-## 2. Imposta camera, tempo utile e limite della notte
+## 3. Imposta camera, tempo utile e limite della notte
 
 In **Setup** scegli il filtro effettivo e imposta il gain. Il valore vuoto consente di pianificare, ma **per inviare serve un gain manuale**. Premi **View updated night**. In **Plan → Imaging** inserisci i tempi in secondi, poi premi **Save and recalculate**.
 
@@ -42,7 +54,7 @@ Una posa di 10 s con gain 60 e filtro Astro è un esempio per controllare i camp
 - **Min. integrazione** fissa: 60, 90, 120, 150, 180 o 240 minuti. Sostituisce Auto, non il filtro di visibilità. Sia il tempo stimato ancora necessario sia il blocco continuo devono raggiungere il minimo, preparazione esclusa.
 - **Max oggetti / notte** va da 1 a 6, inizialmente 6. È un massimo, non un obiettivo da raggiungere.
 
-## 3. Leggi la coda prima di aggiungere campi
+## 4. Leggi la coda prima di aggiungere campi
 
 Apri **Plan → Tonight → Mini Sync · RC4**. Il calcolo è locale; per leggere e programmare il Mini collega l’iPhone o l’iPad al Wi-Fi del telescopio oppure alla stessa rete locale. Consenti a Pythonista o Juno di accedere alla rete locale.
 
@@ -55,7 +67,7 @@ Il limite conta i campi, non i nomi dei piani. Include quelli in attesa, in ripr
 
 **Coda vuota e nessun piano di riferimento?** Per autorizzare l’invio, RC4 deve riconoscere sullo stesso Mini almeno un piano sincronizzato tramite DWARFLAB, anche già completato. Una bozza sul telefono non basta. Se manca, gestisci il primo piano reale in DWARFLAB: non sincronizzare un piano fittizio per fare una prova.
 
-## 4. Scegli gli oggetti e verifica il cambio di data
+## 5. Scegli gli oggetti e verifica il cambio di data
 
 In **Plan → Tonight** scegli una **Scheduling strategy**. Per progetti lunghi, **Best imaging window** con **Allow multi-night integration** attivo in Setup può proporre una parte del residuo. Anche la parte proposta deve raggiungere il minimo continuo. Le altre strategie richiedono l’intero residuo stimato. La percentuale «parziale» è una stima del progresso, non un conteggio di foto.
 
@@ -65,7 +77,7 @@ In **Plan → Tonight** scegli una **Scheduling strategy**. Per progetti lunghi,
 - Controlla gli estremi in **Sky** e **Charts**. Gli intervalli del Mini sono allineati ai minuti interi, all’interno della finestra libera e con pose complete. Non riempire a mano i vuoti necessari alla preparazione.
 - Se un blocco è già iniziato, deselezionalo e ricontrolla i successivi. Il Mini non usa il selettore di anticipo del Passenger. Il primo nuovo blocco deve essere futuro.
 
-## 5. Rivedi il piano senza inviarlo
+## 6. Rivedi il piano senza inviarlo
 
 Premi **Review plan**. Controlla la sezione **MINI SYNC · anteprima ai minuti interi**: notte, fuso, località, montatura, filtro, posa, gain, durata e date di ogni campo. **Invio dalle** indica quando si apre la finestra di invio, non l’inizio della ripresa. Scorri fino al calcolo originale per verificare le coordinate.
 
@@ -79,7 +91,7 @@ Questi comandi non programmano il Mini. Non occorre salvare una bozza per inviar
 
 **Se preferisci usare DWARFLAB**, usa la scheda per ricreare il piano in **Programma / Schedule Shooting**. Verifica gli orari, l’ascensione retta in ore e la declinazione con il segno. Salva e sincronizza nell’app ufficiale solo se vuoi programmare la ripresa. Non inviare lo stesso piano anche da AstroScope. [Procedura con l’app ufficiale](../night-plans/importazione-ios-telescopi.md#mini).
 
-## 6. Controlla il dispositivo e conferma una sola volta
+## 7. Controlla il dispositivo e conferma una sola volta
 
 **Per una prova senza programmare il Mini, fermati dopo Check device.** Il controllo legge lo stato e la coda. Non corregge l’orologio e non garantisce che la montatura possa muoversi liberamente.
 
@@ -90,7 +102,7 @@ Questi comandi non programmano il Mini. Non occorre salvare una bozza per inviar
 
 L’invio crea un nuovo piano con le coordinate del sito e i puntamenti. In DWARFLAB i campi possono apparire come **Manual**: confronta coordinate e orari, non solo il nome. Mantieni aperta AstroScope e stabile la connessione fino alla rilettura. Resta accanto al Mini durante la prova: chiudere AstroScope non annulla un piano già ricevuto.
 
-## 7. Leggi l’esito e recupera un invio interrotto
+## 8. Leggi l’esito e recupera un invio interrotto
 
 | Messaggio | Cosa fare |
 |---|---|
@@ -104,3 +116,29 @@ L’invio crea un nuovo piano con le coordinate del sito e i puntamenti. In DWAR
 Se manca la ricevuta o il risultato resta incerto, controlla **Piani sul Mini** e **Programma → This Device** in DWARFLAB. Verifica nome, numero di campi, orari e data accanto alle 00:00. Per ritirare un piano in attesa usa **Unsync** in DWARFLAB e controlla l’esito. Non è il comando di arresto di una ripresa in corso.
 
 **Dopo la notte.** La rilettura del piano non certifica le immagini. Controlla ogni target in DWARFLAB. In **Plan → Logbook** scegli oggetto e sera locale, verifica posizione, montatura e filtro, inserisci in **Add minutes** solo i minuti utilizzabili e premi **Save and replan**.
+
+## 9. FAQ · Invio e sincronizzazione
+
+### Il Mini non risponde. Da dove comincio?
+
+Collegati al Wi-Fi del Mini o alla stessa rete locale. Consenti l’accesso alla rete locale a Pythonista o Juno. Controlla l’IPv4: `192.168.88.1` è il valore proposto, non quello di ogni rete. Prova **Piani sul Mini**, senza inviare.
+
+### Leggo la coda, ma non posso inviare. Perché?
+
+Controlla **Invio dalle**: la finestra si apre 12 ore prima del primo campo selezionato. Servono anche Alt/Az, gain manuale e un piano di riferimento sincronizzato sullo stesso Mini, anche già concluso. Se manca, programma il primo piano reale con DWARFLAB.
+
+### La coda è cambiata o c’è un conflitto. Cosa faccio?
+
+Rileggi **Piani sul Mini** e usa **Ricalcola dopo l’ultimo piano**. Anche i vuoti fra i campi selezionati contano per i conflitti. Con limite sei e due campi già in coda, ne puoi aggiungere al massimo quattro.
+
+### È scaduta la conferma o si è interrotto l’invio?
+
+Se non hai ancora premuto **Invia al Mini**, ripeti **Check device**. Se lo hai premuto, non reinviare: ricollega lo stesso Mini e usa **Verifica ultimo invio** dalla stessa installazione. Se resta un dubbio, confronta **This Device** in DWARFLAB.
+
+### Dopo una modifica vedo «Pending Sync». Il piano è attivo?
+
+La modifica non è ancora sincronizzata. Controlla orari e coda, poi completa **Sync** in DWARFLAB. Rileggi **Piani sul Mini**: **Verifica ultimo invio** confronta la vecchia ricevuta di AstroScope, non le modifiche successive.
+
+### Vedo «Manual» o una data diversa dopo mezzanotte. È un errore?
+
+Confronta coordinate, orari e numero di campi, non solo il nome. La sera del 24 include le 00:00 del 25. Se la data effettiva non coincide, risolvi la discrepanza in DWARFLAB prima della partenza.

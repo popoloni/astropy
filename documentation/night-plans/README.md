@@ -7,6 +7,11 @@
 
 **Mini Sync RC4 e Passenger V2.6 sono integrati.** La creazione delle tre varianti nel profilo Singularity è stata confermata su iPhone. Leggi la [procedura Vaonis](#orion) o la procedura Mini qui sotto. Il Mini viene programmato direttamente; per il Passenger si salva una bozza nel profilo e si attiva separatamente in Singularity.
 
+**Schemi e FAQ.** Nei manuali trovi il percorso del piano a pagina 2 e le risposte ai problemi più comuni a pagina 10.
+
+- [AstroScope → DWARF Mini ↔ DWARFLAB](../guide/DWARF_Mini_IT.svg) · [FAQ Mini](../guide/DWARF_Mini_IT.pdf#page=10). Invia al massimo 12 ore prima del primo campo. Se modifichi un piano in attesa con **Edit Schedule → Continue Editing**, la sincronizzazione precedente viene annullata. Dopo aver salvato, ripeti **Sync** in DWARFLAB e verifica **Piani sul Mini**.
+- [AstroScope → profilo remoto Vaonis → Singularity → Vespera](../guide/Vespera_Passengers_IT.svg) · [FAQ Vaonis](../guide/Vespera_Passengers_IT.pdf#page=10). Per la sola importazione fermati in **Plan My Night** dopo la sincronizzazione via Internet. L’invio al telescopio avviene separatamente con **Start plan**.
+
 ## Preparare la notte
 
 1. Chiudi la sessione precedente. Avvia il comando rapido **AstroScope Beta** con Internet disponibile oppure estrai lo ZIP beta in una cartella scrivibile separata. In Pythonista 3.4 avvia [mobile_app/main.py](../../mobile_app/main.py). In Juno 5 apri l’intera cartella e usa lo stesso script con **Run → Output → Browser**. Il vecchio script RC4 separato non serve più.
@@ -73,9 +78,9 @@ La diagnosi resta in sola lettura. **La rimozione è separata e può propagarsi 
 
 ### Creare una bozza nel profilo Singularity
 
-**Build sperimentale, distinta dallo ZIP RC4 pubblicato.** Non accendere il telescopio per questa prova. Il calcolo è offline; il trasferimento della bozza usa Internet, non il Wi-Fi del Passenger. L’integrazione usa il servizio non pubblico osservato nel client Android. Il servizio potrebbe cambiare: una risposta positiva del server non basta a dimostrare la comparsa sul telefono.
+**Passenger V2.6 è incluso nella beta RC5.** Non serve accendere il telescopio per questa prova. Il calcolo è offline; il trasferimento della bozza usa Internet, non il Wi-Fi del Passenger. L’integrazione usa il servizio non pubblico osservato nel client Android. Il servizio potrebbe cambiare: una risposta positiva del server non basta a dimostrare la comparsa sul telefono.
 
-1. Estrai lo ZIP V2.6 in una cartella separata. In Pythonista 3.4 o Juno 5 apri [main.py](../../mobile_app/main.py). In Juno usa **Run → Output → Browser**. In Setup scegli osservatorio, sera e Vespera Passenger in Alt/Az. Controlla **Min. integrazione**, **Max oggetti / notte** e **Anticipo minimo per stasera**. Premi **View updated night** e apri **Plan → Tonight → Vespera Passengers · Singularity V2.6**.
+1. Estrai lo ZIP RC5 in una cartella separata. In Pythonista 3.4 o Juno 5 apri [main.py](../../mobile_app/main.py). In Juno usa **Run → Output → Browser**. In Setup scegli osservatorio, sera e Vespera Passenger in Alt/Az. Controlla **Min. integrazione**, **Max oggetti / notte** e **Anticipo minimo per stasera**. Premi **View updated night** e apri **Plan → Tonight → Vespera Passengers · Singularity V2.6**.
 2. Scegli la strategia. Apri **Bozza in Singularity**. Per usare solo il catalogo disattiva **Target manuali**, proposto per i campi singoli senza ID. Premi **Seleziona campi compatibili**: il pulsante sostituisce la selezione con i campi candidati e spiega le esclusioni. Puoi deselezionare altri oggetti. Se hai già scelto un sottoinsieme, dopo un errore di anteprima usa invece **Rimuovi solo gli incompatibili dalla selezione**. Non riaggiungerà i campi che avevi tolto.
 3. Premi **Accedi e leggi il profilo** usando l’account dell’app sullo stesso dispositivo o su un altro. Inserisci le credenziali solo nella schermata locale, mai in chat. La richiesta va via HTTPS al servizio di Singularity. Il programma non scrive password o token su disco. La sessione locale scade dopo 15 minuti; **Disconnetti** chiude solo la sessione locale.
 4. Scegli l’osservatorio. Per **A · Generico** non devi scegliere uno strumento. Per **B · Legato al Passenger** verifica il nome Wi-Fi esatto del Passenger (senza barra, filtro o password). In **Collegamento da un piano funzionante** scegli un riferimento compatibile o il codice standard. Premi **Anteprima Singularity** e controlla distanza, inizio notte, oggetti e orari di entrambi i giorni.

@@ -4,7 +4,15 @@ AstroScope Balcony Edition 1.5.0 beta 1 · Passenger V2.6 · Mini Sync RC4
 
 **To import a night, find it in Plan My Night and check its blocks. Stop before Start plan.** Activation is a separate step. It can erase previous results and cause the telescope to move automatically at the scheduled time.
 
-## 1. Choose where to save the plan
+## 1. From draft to Vespera
+
+![AstroScope creates a draft in your remote Vaonis profile. Singularity syncs it over the internet. Only Start plan sends it to Vespera over the telescope’s Wi-Fi and activates it.](Vespera_Passengers_EN.svg)
+
+**To import, stop at step 3.** Use the same account and stay online until the draft appears in **Plan My Night**. No need to open the Vaonis website or upload a file manually. The telescope can stay off.
+
+**To observe, proceed to step 4 only in the field.** Save any results you want to keep first. If prompted, **Delete and start** can erase the previous results. **Standby** means the plan is already scheduled, not that another step is needed.
+
+## 2. Choose where to save the plan
 
 - **In AstroScope only, even offline.** Use **Review plan** to read the night sheet and **Save draft** to save a local draft in `Exports/`. Use **Open saved → Read draft** to view it again. The selection is restored only if it matches the current calculation. Singularity cannot import this file.
 - **In your Vaonis profile, over the internet.** **Bozza in Singularity** creates a new plan. AstroScope reads it back from the server; you then check that it appears in the app. The telescope can stay off.
@@ -14,7 +22,7 @@ In the iPhone test, all three drafts described here, A, B and C, were created an
 
 The instructions retain the Italian button names you will see in the beta.
 
-## 2. Prepare your night in AstroScope
+## 3. Prepare your night in AstroScope
 
 1. Close the previous session. Extract the integrated beta into a separate writable folder and keep the project together. In **Pythonista 3.4**, run [main.py](../../mobile_app/main.py). In **Juno 5**, open the project folder, select the same script and use **Run → Output → Browser**. Leave the script running.
 2. In **Setup → Observatories**, choose the site, balcony and tripod position. Tap **Use this position**. Check the [visible opening](../BALCONY.md), time zone and obstructions along the entire path. Select **Vespera Passenger** and **Alt/Az**.
@@ -28,7 +36,7 @@ The instructions retain the Italian button names you will see in the beta.
 - Only **Best imaging window** with **Allow multi-night integration** can schedule part of the remaining integration while respecting the minimum. This affects the calculation; it does not create a multi-night capture.
 - AstroScope restricts blocks to its estimate of the Singularity night, with the Sun about 10° below the horizon. The site in your profile may have different limits. Check observatory-local times in the preview and in Singularity, particularly across midnight or a daylight-saving change.
 
-## 3. Choose A, B or the C variation
+## 4. Choose A, B or the C variation
 
 Create just the draft you need. You do not have to run all three tests.
 
@@ -50,7 +58,7 @@ For a single night, leave the multi-night capture box unchecked. In Singularity,
 
 Each selected field needs a free slot for a new capture. The Passengers profile examined has 10 slots in total, not necessarily 10 available. Check free slots in Singularity while connected to the instrument. Creating the draft does not reserve them or resume an archived capture. To continue an existing capture, use Singularity’s multi-night feature with the same instrument and filter.
 
-## 4. Select fields and create the draft
+## 5. Select fields and create the draft
 
 1. Use a network with internet access. Under **Bozza in Singularity**, enter the credentials for the same account you use in the app, only in AstroScope’s local interface. **Accedi e leggi il profilo** signs in and reads the profile. AstroScope sends the credentials over HTTPS to the Vaonis service shown on screen. This is a non-public service and may change. AstroScope does not save passwords or tokens to disk. The local session lasts 15 minutes; **Disconnetti** ends it without signing you out of Singularity.
 2. Choose **Osservatorio Singularity** and give the draft a distinctive name. Check the link for B or C. Turn off **Target manuali** to use the catalogue only. **Seleziona campi compatibili** replaces your selection. Open **Esclusi** to see why fields were left out. You can uncheck more fields without changing the calculated night.
@@ -66,7 +74,7 @@ For custom camera settings use whole-second exposures of 1–15 seconds and gain
 
 New entries begin with **AS** and are created and read back before the plan. They may remain in your profile if the transfer stops. Check them before retrying and keep any targets referenced by other plans.
 
-## 5. If the draft does not appear
+## 6. If the draft does not appear
 
 - **Uncertain result or mismatched draft:** do not submit again. Use **Rileggi ultimo invio** to recheck the last submission in the same session. If the session has expired, sign in again and use **Diagnosi libreria · sola lettura** for a fresh read-only check. The count shown at sign-in does not refresh automatically.
 - **On the server but missing in the app:** check the account and internet connection, switch tabs in Singularity and return to **Plan My Night** after the app has had time to update. No maximum sync time has been verified on iOS. **Plan finished** refers to the last run, not library sync.
@@ -74,7 +82,11 @@ New entries begin with **AS** and are created and read back before the plan. The
 
 To isolate the effect of linking, **Prova A/B con un solo oggetto → Seleziona il primo campo di catalogo** selects one catalogue field in A and turns off manual and multi-night targets. It sends nothing. To run the test, create A and then B without recalculating or changing the site or fields. Keep the suggested names ending in **V2.6 A** and **V2.6 B**. The **Prova A/B** report compares the two server drafts. Check iPhone visibility separately. Do not start either plan.
 
-## 6. Keep a copy before making changes
+### Why are fields very short or times shifted?
+
+Recalculate in RC5 with **Min. integrazione** and check the evening date and site time zone. Compare the preview with the editor. The 88-minute shift seen for M44 in an early test is not a universal correction.
+
+## 7. Keep a copy before making changes
 
 **Salva copia locale dei piani del server** saves the last server reading in `Exports/OrionBackups/`. The JSON may contain personal data. It excludes credentials, images, manual target records and drafts stored only on the phone. It is not an automatic restore.
 
@@ -84,7 +96,7 @@ To isolate the effect of linking, **Prova A/B con un solo oggetto → Seleziona 
 2. **Verifica selezione e salva backup** rereads the library and creates a verified copy of all server plans. Nothing has been deleted yet. Check the names and the number of plans that will remain. **Annulla** returns to the library check.
 3. Only to proceed, type the exact phrase shown within **3 minutes** and tap **Elimina le bozze selezionate**. Deletions can reach other devices. Plans are removed individually: after an interruption, repeat the check, not the deletion. Removing a draft does not stop a plan on the telescope.
 
-## 7. Field activation and read-only checks
+## 8. Field activation and read-only checks
 
 **Before activation:** save any images you want to keep from the previous night in Singularity. Check the sky, weather, power, clearance for movement, tripod stability and levelling, filter and future start times. Make sure you know how to stop the plan in Singularity.
 
@@ -94,3 +106,29 @@ To isolate the effect of linking, **Prova A/B con un solo oggetto → Seleziona 
 4. Select the same blocks and use **Review plan → Confronta**. Times now use the site’s time zone. The comparison checks the current plan’s time blocks and catalogue IDs, not its version, framing or camera settings. It may be partial for manual targets. The 60-minute test margin on both clocks is not a firmware constraint.
 
 If status is missing or inconsistent, or you need to make changes, return to Singularity. Use its stop-plan control to interrupt the programme and verify that it has stopped before rescheduling. At the end, check the results for each object and save your images before activating the next night.
+
+## 9. FAQ · When a draft goes missing
+
+### AstroScope reads it back but Singularity does not show it. Resend?
+
+No. **Rileggi ultimo invio** checks the server, not the iPhone. If the session has expired, sign in and use **Diagnosi libreria · sola lettura**. Check your account and internet connection, switch tabs in Singularity and return to **Plan My Night**. Do not use **Start plan** to force a sync.
+
+### Two devices show different lists. Which one is current?
+
+In testing, two matching server reads did not mean the app was up to date. Preserve any information visible only on each device. Close Singularity on both and back up the server list. Reopen Singularity online on one device at a time and repeat the check (section 6).
+
+### Should I empty the profile?
+
+No. A, B and C appeared after cleanup, but the cause was not isolated. The server copy excludes local-only drafts. Before removing individual drafts, back up your data and review the selection (section 7). Deletion may propagate to other devices.
+
+### “Invalid instrument”: should I add “/ No filter” to the name?
+
+No. Connect Singularity to the right Vespera, check the installed filter and enter the exact Wi-Fi name without a suffix. **No filter** is the label; **NONE** is the standard code. Where available, use a working plan for that instrument and filter as a reference.
+
+### Where is C? How do I enable multi-night capture?
+
+Choose **B** and check **Crea nuove riprese multi-notte per tutti i campi**. Each field needs a free slot. **Allow multi-night integration** alone changes the calculation, not the capture mode.
+
+### Does “Plan finished” mean images were taken?
+
+Not necessarily. In the M45 test, **Start plan** led to **Standby**. After the stop, the app showed **Plan finished** but the telescope reported zero attempts. Check each target’s results. History does not confirm the transfer of a new draft.

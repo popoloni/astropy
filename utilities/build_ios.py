@@ -28,7 +28,7 @@ def files():
     for language in ('EN', 'IT'):
         yield f'documentation/guide/AstroScope_Mini_Sync_RC4_{language}.pdf'
         for model in ('DWARF_Mini', 'Vespera_Passengers'):
-            for ext in ('md', 'pdf'):
+            for ext in ('md', 'svg', 'pdf'):
                 yield f'documentation/guide/{model}_{language}.{ext}'
     for folder in ('config','catalogs','astronomy','models','analysis'):
         for file in (ROOT / folder).rglob('*.py'):

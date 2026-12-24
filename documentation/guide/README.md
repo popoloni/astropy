@@ -7,13 +7,30 @@
 | DWARFLAB · DWARF Mini | [Mini field guide](DWARF_Mini_EN.pdf) | [Manuale Mini](DWARF_Mini_IT.pdf) |
 | Vaonis · Vespera Passengers | [Passengers field guide](Vespera_Passengers_EN.pdf) | [Manuale Passengers](Vespera_Passengers_IT.pdf) |
 
-Use these field guides instead of the earlier transfer chapters. **DWARF Mini** receives schedules directly over local Wi-Fi. **Vespera Passengers** uses an optional online draft in the owner's Singularity profile, with separate activation in the official app. The supervised iPhone test confirmed generic, linked and multi-night draft creation, not telescope execution for those drafts.
+Each manual has a **transfer diagram on page 2** and a **troubleshooting FAQ on page 10**. Use these field guides instead of the earlier transfer chapters.
+
+- **DWARF Mini** · AstroScope → Mini ↔ DWARFLAB. Send over local Wi-Fi in the 12 hours before the first selected field. Editing a pending schedule in DWARFLAB cancels its previous sync: save, sync again and verify the Mini queue. [Diagram (EN)](DWARF_Mini_EN.svg) · [Schema (IT)](DWARF_Mini_IT.svg)
+- **Vespera Passengers** · AstroScope → Vaonis profile → Singularity → Vespera. Stop in Plan My Night for a draft. Start plan sends and activates it separately. The iPhone test confirmed generic, linked and multi-night imports, not telescope execution for those drafts. [Diagram (EN)](Vespera_Passengers_EN.svg) · [Schema (IT)](Vespera_Passengers_IT.svg)
 
 [Beta download and general guides](https://popoloni.github.io/astropy/#beta) · [Transfer workflows](../night-plans/README.md) · [Technical findings (IT)](../night-plans/vaonis-passengers.md)
 
 ### Rebuild the four illustrated field guides
 
-On the desktop install Playwright, markdown-it-py and PyMuPDF, plus Chromium for Playwright or set BROWSER_PATH to an installed Chrome executable. From the repository root run `python3 documentation/guide/build_field_guides.py`. The script reuses the six existing Mini illustrations per language, captures the actual Passenger UI with simulated account data and an isolated local server, and builds eight bookmarked pages per manual. It makes no requests to a telescope or external account. The guides are included in the iOS ZIP.
+On the desktop install Playwright, markdown-it-py and PyMuPDF, plus Chromium for Playwright or set BROWSER_PATH to an installed Chrome executable. From the repository root run `python3 documentation/guide/build_field_guides.py`. The script generates the SVG transfer maps, reuses the existing Mini illustrations and captures the Passenger UI with simulated account data on an isolated local server. It builds ten bookmarked pages per manual without contacting a telescope or external account. The iOS ZIP includes the Markdown, SVG and PDF files.
+
+### General beta manuals
+
+[English](https://popoloni.github.io/astropy/downloads/AstroScope_Guide_1_5_0_beta1.pdf#page=68) · [Italiano](https://popoloni.github.io/astropy/downloads/AstroScope_Manuale_1_5_0_beta1.pdf#page=68). The transfer diagrams are on pages 68–69, with FAQs on pages 70–71. Pages 62–67 retain the earlier examples of local night files.
+
+To refresh the 72-page manuals, first rebuild the four field guides. Use the original PDFs from the [previous Pages revision](https://github.com/popoloni/astropy/tree/e71412401bedccf431a9d833ab1f381eddc5fb5b/downloads) as inputs, not an already updated PDF. With the Pages branch available locally, run from the beta root:
+
+```sh
+mkdir -p build/originals
+for f in AstroScope_Guide_1_5_0_beta1.pdf AstroScope_Manuale_1_5_0_beta1.pdf; do
+  git show "e71412401bedccf431a9d833ab1f381eddc5fb5b:downloads/$f" > "build/originals/$f"
+done
+python3 documentation/guide/build_transfer_chapter.py build/originals build/updated
+```
 
 ## Stable 1.4.2
 
